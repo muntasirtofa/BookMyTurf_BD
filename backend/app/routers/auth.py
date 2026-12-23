@@ -2,7 +2,7 @@
 import secrets
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import Field
 
 from .. import mail
@@ -10,7 +10,7 @@ from ..config import settings
 from ..db import DB, Database
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
-from ..security import check_password, client_ip, end_session, hash_password, limit, start_session
+from ..security import check_password, client_ip, end_session, hash_password, limit, start_session, void_reset_codes
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 Sport = Literal["football", "cricket", "box-cricket", "tennis", "badminton"]
@@ -58,7 +58,7 @@ def signup(body: SignUp, request: Request, response: Response, db: Database):
     db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, body.phone)
     if body.role == "owner":
         db.run("insert into owner (owner_id, business_name) values (%s, %s)", uid, body.business_name)
-    start_session(db, response, uid)
+    start_session(db, request, response, uid, body.role)
     hello = ("Your venue account is ready. Add your first turf with its hours and price, and players can book it straight away.", "/owner/turfs") if body.role == "owner" \
         else ("Your account is ready. Find a turf that is free when you want to play, book it, and bring your friends.", "/turfs")
     mail.queue(db, body.email, name, "Welcome to BookMyTurf BD", *hello)
@@ -70,6 +70,7 @@ def login(body: Login, request: Request, response: Response, db: Database):
     ip = client_ip(request)
     limit(db, f"login-ip:{ip}", 40, 15)
     limit(db, f"login:{ip}:{body.email}", 8, 15)
+    limit(db, f"login-any:{body.email}", 60, 60)   # guesses at one account spread over many addresses
     user = db.one("select user_id, name, email, role::text as role, password_hash, suspended_at, suspend_reason from users where email = %s", body.email)
     if not check_password(body.password, user and user["password_hash"]):
         fail(401, "Wrong email or password.")
@@ -77,7 +78,8 @@ def login(body: Login, request: Request, response: Response, db: Database):
     if user.pop("suspended_at"):
         fail(403, f"This account is suspended. Reason: {reason or 'not given'} You can reach us from the Contact page.")
     del user["password_hash"]
-    start_session(db, response, user["user_id"])
+    db.run("delete from rate_limit where bucket = %s", f"login-any:{body.email}")
+    start_session(db, request, response, user["user_id"], user["role"])
     return user
 
 
@@ -88,19 +90,19 @@ def logout(request: Request, response: Response, db: Database):
 
 
 @router.post("/forgot")
-def forgot(body: Forgot, request: Request, db: Database):
+def forgot(body: Forgot, request: Request, later: BackgroundTasks, db: Database):
     limit(db, f"forgot-ip:{client_ip(request)}", 10, 60)
     limit(db, f"forgot:{body.email}", 4, 60)
     if not settings.email_enabled:
         fail(503, "Password reset by email is not set up yet. Please contact us instead.")
     user = db.one("select user_id, name from users where email = %s", body.email)
+    otp = f"{secrets.randbelow(10**6):06d}"
+    hashed = hash_password(otp)   # done for unknown emails too, so both take equally long
     if user:
-        otp = f"{secrets.randbelow(10**6):06d}"
-        db.run("update password_reset set used_at = now() where user_id = %s and used_at is null", user["user_id"])
+        void_reset_codes(db, user["user_id"])
         db.run("insert into password_reset (user_id, otp_hash, expires_at) values (%s, %s, now() + interval '10 minutes')",
-               user["user_id"], hash_password(otp))
-        db.commit()
-        mail.send(body.email, user["name"], "Your password reset code",
+               user["user_id"], hashed)
+        later.add_task(mail.send, body.email, user["name"], "Your password reset code",
                   f"Your code is {otp}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.")
     # Same answer either way, so nobody can test which emails have accounts.
     return {"message": "If that email has an account, a 6-digit code is on its way."}
@@ -135,7 +137,8 @@ def reset(body: Reset, request: Request, db: Database):
     limit(db, f"otp:{client_ip(request)}", 20, 15)
     row = _check_otp(db, body.email, body.otp)
     db.run("update users set password_hash = %s where user_id = %s", hash_password(body.new_password), row["user_id"])
-    db.run("update password_reset set used_at = now() where reset_id = %s", row["reset_id"])
+    void_reset_codes(db, row["user_id"])
+    db.run("delete from rate_limit where bucket = %s", f"login-any:{body.email}")
     db.run("delete from session where user_id = %s", row["user_id"])   # log out everywhere
     password_changed(db, body.email, row["name"])
     return {"message": "Password updated. You can log in now."}

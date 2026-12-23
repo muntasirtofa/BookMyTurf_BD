@@ -1,8 +1,9 @@
 import Lenis from 'lenis';
-import { Menu, X } from 'lucide-react';
+import { Menu, WifiOff, X } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
+import { loading } from '../lib/ahead.js';
 import { homeFor, useUser } from '../lib/auth.js';
 import { Bell } from './bell.jsx';
 import { Mark } from './ui.jsx';
@@ -39,7 +40,7 @@ function Header() {
   return (
     <header className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${solid || open ? 'bg-night' : ''}`}>
       <div className="wrap flex h-18 items-center justify-between gap-6">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="BookMyTurf BD, home"><Mark /><span className="title pt-1 text-2xl">BookMyTurf <span className="text-amber">BD</span></span></Link>
+        <Link to="/" className="flex min-h-11 items-center gap-2.5" aria-label="BookMyTurf BD, home"><Mark /><span className="title pt-1 text-2xl whitespace-nowrap max-[359px]:text-xl">BookMyTurf <span className="text-amber">BD</span></span></Link>
         <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
           {LINKS.map(([to, label]) => (
             <NavLink key={to} to={to} className={({ isActive }) => `relative py-2 font-medium transition-colors hover:text-white ${isActive ? 'text-white after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-amber' : 'text-chalk/80'}`}>{label}</NavLink>
@@ -67,13 +68,25 @@ function Footer() {
       <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr]">
         <div><div className="flex items-center gap-2.5"><Mark /><span className="title pt-1 text-2xl">BookMyTurf BD</span></div><p className="mt-3 text-mist">Your game, your turf, your time.</p></div>
         <nav aria-label="Play" className="grid content-start gap-2"><h2 className="font-semibold">Play</h2>
-          {[['/turfs', 'Find a turf'], ['/events', 'Open games'], ['/events?tab=tournaments', 'Tournaments']].map(([to, l]) => <Link key={to} to={to} className="py-1 text-mist hover:text-white">{l}</Link>)}</nav>
+          {[['/turfs', 'Find a turf'], ['/events', 'Open games'], ['/events?tab=tournaments', 'Tournaments']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-white">{l}</Link>)}</nav>
         <nav aria-label="Company" className="grid content-start gap-2"><h2 className="font-semibold">BookMyTurf</h2>
-          {[['/about', 'About'], ['/signup?as=owner', 'List your turf'], ['/contact', 'Contact']].map(([to, l]) => <Link key={to} to={to} className="py-1 text-mist hover:text-white">{l}</Link>)}</nav>
-        <div className="grid content-start gap-2 text-mist"><h2 className="font-semibold text-chalk">Visit or call</h2><p>1st Floor, Tech Park, Gulshan, Dhaka</p><a href="tel:+8801300683080" className="py-1 hover:text-white">+880 1300 683080</a></div>
+          {[['/about', 'About'], ['/signup?as=owner', 'List your turf'], ['/contact', 'Contact']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-white">{l}</Link>)}</nav>
+        <div className="grid content-start gap-2 text-mist"><h2 className="font-semibold text-chalk">Visit or call</h2><p>1st Floor, Tech Park, Gulshan, Dhaka</p><a href="tel:+8801300683080" className="flex min-h-11 items-center hover:text-white">+880 1300 683080</a></div>
       </div>
     </footer>
   );
+}
+
+/** A thin line at the top while the next page is on its way. Quick pages never show it. */
+function Progress() {
+  const on = useSyncExternalStore(loading.subscribe, loading.get);
+  return on && <div className="progress" role="progressbar" aria-label="Loading page" />;
+}
+
+const net = (f) => { addEventListener('online', f); addEventListener('offline', f); return () => { removeEventListener('online', f); removeEventListener('offline', f); }; };
+function Offline() {
+  const online = useSyncExternalStore(net, () => navigator.onLine);
+  return <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-6">{!online && <p className="flex items-center gap-2.5 rounded-full bg-chalk px-5 py-3 font-semibold text-night shadow-[0_10px_40px_rgb(0_0_0/.5)]"><WifiOff className="size-5 flex-none" aria-hidden="true" />You are offline. This page updates when you are back.</p>}</div>;
 }
 
 export function Layout() {
@@ -98,9 +111,10 @@ export function Layout() {
   return (
     <>
       <a href="#content" className="btn btn-main fixed top-3 left-3 z-50 -translate-y-24 focus:translate-y-0">Skip to content</a>
-      <Header />
+      <Progress /><Header />
       <main id="content" tabIndex={-1} className="min-h-dvh outline-none"><Suspense fallback={<div className="min-h-dvh" />}><Outlet /></Suspense></main>
       {!quiet && !app && <Footer />}
+      <Offline />
       {late && !quiet && !/^\/(app\/chat|owner|admin)/.test(pathname) && <div className={/^\/(turfs\/\d|app)/.test(pathname) ? 'max-lg:hidden' : ''}><Suspense><Assistant /></Suspense></div>}
     </>
   );

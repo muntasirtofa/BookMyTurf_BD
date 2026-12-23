@@ -117,7 +117,7 @@ export function Avatar({ id, name, className = 'size-12 text-xl' }) {
 
 export function PageHead({ title, children, aside }) {
   return (
-    <header className="wrap grid gap-6 pt-32 pb-10 sm:pt-40 lg:grid-cols-[1fr_auto] lg:items-end">
+    <header className="wrap grid gap-6 pt-28 pb-8 sm:pt-40 sm:pb-10 lg:grid-cols-[1fr_auto] lg:items-end">
       <div>
         <h1 className="display text-[clamp(3.2rem,9vw,7rem)]">{title}</h1>
         {children && <p className="mt-4 max-w-xl text-lg text-mist">{children}</p>}

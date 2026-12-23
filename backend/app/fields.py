@@ -42,9 +42,22 @@ def _image(v: str | None) -> str | None:
     return v
 
 
+# The passwords attackers try first. Digits and symbols at the end do not make them safer.
+_COMMON = set("""password passw0rd p@ssword p@ssw0rd qwerty qwertyuiop qwerty123 asdfghjk asdfghjkl zxcvbnm 1q2w3e4r 1qaz2wsx q1w2e3r4
+    iloveyou admin administrator welcome letmein football cricket sunshine princess superman batman dragon monkey master abc abcd abcdefgh
+    changeme trustno bangladesh dhaka bookmyturf bookmyturfbd test testtest user player owner turf""".split())
+
+
+def _password(v: str) -> str:
+    low = v.lower()
+    if low in _COMMON or low.rstrip("0123456789!@#$%&*._-") in _COMMON | {""} or len(set(low)) < 4:
+        raise ValueError("That password is too easy to guess. Try a few unrelated words.")
+    return v
+
+
 Email = Annotated[str, AfterValidator(_email)]
 Phone = Annotated[str, AfterValidator(_phone)]
-Password = Annotated[str, StringConstraints(strip_whitespace=False, min_length=8, max_length=128)]
+Password = Annotated[str, StringConstraints(strip_whitespace=False, min_length=8, max_length=128), AfterValidator(_password)]
 ImageUrl = Annotated[str | None, AfterValidator(_image)]
 
 

@@ -1,28 +1,27 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, useRouteError } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from './components/layout.jsx';
+import { loading, page, watchLinks } from './lib/ahead.js';
 import { ApiError } from './lib/api.js';
 import './index.css';
 import Home from './pages/home.jsx';
 
-const page = (load, name = 'default') => lazy(() => load().then((m) => ({ default: m[name] })));
 const auth = () => import('./pages/auth.jsx');
 const info = () => import('./pages/info.jsx');
 const pay = () => import('./pages/payment.jsx');
-const Turfs = page(() => import('./pages/turfs.jsx')), Turf = page(() => import('./pages/turf.jsx')), Events = page(() => import('./pages/events.jsx'));
-const Blog = page(() => import('./pages/blog.jsx')), Article = page(() => import('./pages/blog.jsx'), 'Article');
-const Login = page(auth, 'Login'), Signup = page(auth, 'Signup'), Forgot = page(auth, 'Forgot');
-const About = page(info, 'About'), Services = page(info, 'Services'), Contact = page(info, 'Contact'), Missing = page(info, 'Missing');
-const Checkout = page(pay, 'Checkout'), Result = page(pay, 'Result');
-const Shell = page(() => import('./pages/app/shell.jsx')), Feed = page(() => import('./pages/app/feed.jsx')), CreateGame = page(() => import('./pages/app/create.jsx')), Bookings = page(() => import('./pages/app/bookings.jsx')), Card = page(() => import('./pages/app/card.jsx'));
-const Friends = page(() => import('./pages/app/friends.jsx')), Chat = page(() => import('./pages/app/chat.jsx')), Reviews = page(() => import('./pages/app/reviews.jsx')), Posts = page(() => import('./pages/app/posts.jsx')), Profile = page(() => import('./pages/app/profile.jsx'));
+const Turfs = page('/turfs', () => import('./pages/turfs.jsx')), Turf = page(/^\/turfs\/\d+$/, () => import('./pages/turf.jsx')), Events = page('/events', () => import('./pages/events.jsx'));
+const Blog = page('/blog', () => import('./pages/blog.jsx')), Article = page(/^\/blog\/\d+$/, () => import('./pages/blog.jsx'), 'Article');
+const Login = page('/login', auth, 'Login'), Signup = page('/signup', auth, 'Signup'), Forgot = page('/forgot', auth, 'Forgot');
+const About = page('/about', info, 'About'), Services = page('/services', info, 'Services'), Contact = page('/contact', info, 'Contact'), Missing = page('', info, 'Missing');
+const Checkout = page(/^\/checkout\//, pay, 'Checkout'), Result = page(/^\/payment\//, pay, 'Result');
+const Shell = page(/^\/app/, () => import('./pages/app/shell.jsx')), Feed = page('/app/feed', () => import('./pages/app/feed.jsx')), CreateGame = page('/app/create', () => import('./pages/app/create.jsx')), Bookings = page('/app/bookings', () => import('./pages/app/bookings.jsx')), Card = page('/app/card', () => import('./pages/app/card.jsx'));
+const Friends = page('/app/friends', () => import('./pages/app/friends.jsx')), Chat = page('/app/chat', () => import('./pages/app/chat.jsx')), Reviews = page('/app/reviews', () => import('./pages/app/reviews.jsx')), Posts = page('/app/posts', () => import('./pages/app/posts.jsx')), Profile = page(/^\/(app|owner|admin)\/account$/, () => import('./pages/app/profile.jsx'));
 const owner = import.meta.glob('./pages/owner/*.jsx'), admin = import.meta.glob('./pages/admin/*.jsx');
 const panel = (path, files, dir, first, names) => {
-  const El = Object.fromEntries(['shell', ...names].map((n) => [n, page(files[`./pages/${dir}/${n}.jsx`])]));
+  const El = Object.fromEntries(['shell', ...names].map((n) => [n, page(n === 'shell' ? new RegExp(`^${path}`) : `${path}/${n}`, files[`./pages/${dir}/${n}.jsx`])]));
   return { path, element: <El.shell />, children: [
     { index: true, element: <Navigate to={first} replace /> }, ...names.map((n) => { const Page = El[n]; return { path: n, element: <Page /> }; }),
     { path: 'account', element: <Profile /> }, { path: '*', element: <Navigate to={`${path}/${first}`} replace /> }] };
@@ -55,8 +54,20 @@ const router = createBrowserRouter([{
   ],
 }]);
 
+// The login ran out or was ended elsewhere: forget who was logged in, so private pages ask for it again.
+const ended = (e) => { if (e instanceof ApiError && e.status === 401 && client.getQueryData(['session'])) client.setQueryData(['session'], null); };
 const client = new QueryClient({
-  defaultOptions: { queries: { staleTime: 20_000, retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
+  queryCache: new QueryCache({ onError: ended }), mutationCache: new MutationCache({ onError: ended }),
+  // Actions fail straight away without a connection, instead of waiting quietly and running later.
+  defaultOptions: { mutations: { networkMode: 'always' }, queries: { staleTime: 20_000, retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
+});
+
+watchLinks(client);
+// After an update of the site, an open tab may ask for a file that is gone. Loading the page again fixes that.
+addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('bmt-reload'));
+  if (!loading.get() || Date.now() - last < 60_000 || !navigator.onLine) return;   // not while someone only points at a link
+  e.preventDefault(); sessionStorage.setItem('bmt-reload', Date.now()); location.reload();
 });
 
 createRoot(document.getElementById('root')).render(

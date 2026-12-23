@@ -9,7 +9,7 @@ from ..db import Database
 from ..domain import now, sweep, today
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
-from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit
+from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit, void_reset_codes
 from .auth import Sport, password_changed
 
 router = APIRouter(prefix="/me", tags=["account"])
@@ -78,8 +78,10 @@ def update(body: Profile, user: User, request: Request, db: Database):
         mail.queue(db, user["email"], user["name"], "Your email address was changed", "The email address of your BookMyTurf BD account was just changed.\n\nIf this was not you, please contact us straight away.", "/contact")
     if body.new_password:
         db.run("update users set password_hash = %s where user_id = %s", hash_password(body.new_password), uid)
-        end_other_sessions(db, request, uid)
         password_changed(db, body.email, body.name)
+    if body.new_password or body.email != user["email"]:
+        end_other_sessions(db, request, uid)
+        void_reset_codes(db, uid)   # one sent to the old address must not open the account
     db.run("delete from user_phone where user_id = %s", uid)
     for phone in dict.fromkeys(body.phones):
         db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, phone)

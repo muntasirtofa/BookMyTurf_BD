@@ -23,7 +23,7 @@ async def guard(request: Request, call_next):
             and request.headers.get("x-bmt") != "1"):
         return JSONResponse({"detail": "This request did not come from BookMyTurf BD."}, status_code=403)
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
+    response.headers.setdefault("Cache-Control", "no-store")
     response.headers["X-Content-Type-Options"] = "nosniff"
     if mail.waiting.is_set():
         response.background = BackgroundTask(mail.deliver)

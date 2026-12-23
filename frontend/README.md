@@ -37,6 +37,7 @@ npm run dev
 ## Good to know
 
 - Chat asks the server for new messages every 3 seconds while the page is visible, and the notification count every 20 seconds. New notifications pop up and refresh the open page. Vercel functions cannot hold a connection open, so there is no live socket.
+- Pointing at a link or touching it loads the next page early (`src/lib/ahead.js`), including a turf's free slots. The site's own pictures come in smaller copies for phones (`src/lib/pictures.js`); add new copies there.
 - People who ask their device for less motion get a still pitch and a plain list of steps. Devices without 3D support get a photo.
 - The login session lives in a cookie that JavaScript cannot read. No secret belongs in this folder, because everything here is sent to the browser.
 - The weather for a match comes from [Open-Meteo](https://open-meteo.com), straight from the browser. Only the coordinates of Dhaka are sent. If it does not answer, the page simply leaves the weather out.

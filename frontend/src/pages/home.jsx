@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { GameCard } from '../components/game-card.jsx';
 import { TurfCard } from '../components/turf-card.jsx';
 import { Reveal, useTitle } from '../components/ui.jsx';
+import { pic } from '../lib/pictures.js';
 import { api } from '../lib/api.js';
 import { plural, SPORTS } from '../lib/format.js';
 import { Stage } from '../scene/stage.jsx';
@@ -26,7 +27,7 @@ function Step({ step, n, progress }) {
     <motion.li style={{ opacity, visibility }} className="absolute inset-0"><div className="absolute inset-0 max-sm:bg-[linear-gradient(to_top,rgb(3_9_6/.92)_20%,transparent_65%)] sm:[background:var(--shade)]" style={{ '--shade': shade }} />
     <motion.div style={{ y }} className={`wrap absolute inset-x-0 bottom-[9svh] flex sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 ${step.side === 'right' ? 'sm:justify-end' : ''}`}>
       <div className="flex max-w-md gap-5">
-        <span className="num text-[clamp(5rem,12vw,9rem)] leading-[0.8] text-amber" aria-hidden="true">{n}</span>
+        <span className="num text-[clamp(5rem,12vw,9rem)] short:text-[5rem] leading-[0.8] text-amber" aria-hidden="true">{n}</span>
         <div><h3 className="display text-[clamp(2.5rem,5vw,4rem)]">{step.title}</h3><p className="mt-3 text-lg text-chalk/90">{step.text}</p>
           {n === 3 && <Link to="/turfs" className="btn btn-main mt-5">Find a turf<ArrowRight className="go size-5" /></Link>}</div>
       </div>
@@ -37,8 +38,8 @@ function Step({ step, n, progress }) {
 function HeroCopy() {
   return (
     <><div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(3_9_6/.8),transparent_30%),linear-gradient(100deg,rgb(3_9_6/.8)_5%,transparent_55%)]" />
-    <div className="wrap relative flex h-full flex-col justify-start pt-[16svh] sm:justify-center sm:pt-0">
-      <h1 className="display text-[clamp(3.9rem,10.5vw,9.5rem)]" aria-label="Book your game, anytime in Dhaka">
+    <div className="wrap relative flex h-full flex-col justify-start pt-[16svh] sm:justify-center sm:pt-0 short:justify-center short:pt-16">
+      <h1 className="display text-[min(clamp(3.9rem,10.5vw,9.5rem),19svh)] short:text-[13svh]" aria-label="Book your game, anytime in Dhaka">
         {['Book your', 'game, anytime', 'in Dhaka'].map((line, i) => (
           <span key={line} aria-hidden="true" className="-mb-[0.22em] block overflow-hidden pt-[0.08em] pb-[0.14em] last:mb-0">
             <motion.span className="block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 1, delay: 0.1 + i * 0.1, ease: KICK }}>{line}</motion.span>
@@ -46,8 +47,8 @@ function HeroCopy() {
         ))}
       </h1>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.8 }}>
-        <p className="mt-6 max-w-md text-lg text-chalk/90">Find and reserve football and cricket turfs near you. No calls, no waiting, just play.</p>
-        <div className="mt-7 flex flex-wrap gap-3"><Link to="/turfs" className="btn btn-main">Book a turf<ArrowRight className="go size-5" /></Link><Link to="/events" className="btn btn-line">Join an open game</Link></div>
+        <p className="mt-6 max-w-md text-lg text-chalk/90 short:mt-2 short:max-w-none short:text-base">Find and reserve football and cricket turfs near you. No calls, no waiting, just play.</p>
+        <div className="mt-7 flex flex-wrap gap-3 short:mt-4"><Link to="/turfs" className="btn btn-main">Book a turf<ArrowRight className="go size-5" /></Link><Link to="/events" className="btn btn-line">Join an open game</Link></div>
       </motion.div>
     </div></>
   );
@@ -182,7 +183,7 @@ function Closing() {
   const y = useTransform(scrollYProgress, [0, 1], ['-12%', '12%']);
   return (
     <section ref={ref} className="relative grid min-h-[92svh] place-items-center overflow-hidden text-center">
-      <motion.img src="/img/chalk-line.webp" alt="" loading="lazy" style={{ y }} className="absolute inset-x-0 -top-[14%] h-[128%] w-full max-w-none object-cover" />
+      <motion.img {...pic('/img/chalk-line.webp', '100vw')} alt="" loading="lazy" style={{ y }} className="absolute inset-x-0 -top-[14%] h-[128%] w-full max-w-none object-cover" />
       <div className="absolute inset-0 bg-night/55" />
       <div className="wrap relative py-24">
         <p lang="bn" style={{ fontFamily: "Chalo, 'Anek Bangla Variable', sans-serif", letterSpacing: 0 }} className="display text-[clamp(5rem,18vw,16rem)] leading-[1.05] text-white">চলো খেলি</p>

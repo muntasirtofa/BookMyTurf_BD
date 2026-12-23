@@ -2,7 +2,7 @@
 from datetime import date, time, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import Field
 
 from ..db import Database
@@ -35,10 +35,12 @@ class Coupon(Input):
 
 
 @router.get("")
-def turfs(db: Database, q: Annotated[str, Query(max_length=100)] = "", sport: Sport | None = None,
+def turfs(db: Database, response: Response, q: Annotated[str, Query(max_length=100)] = "", sport: Sport | None = None,
           sort: Literal["default", "price_asc", "price_desc", "rating_desc", "rating_asc"] = "default",
           day: date | None = None, hour: Annotated[int | None, Query(ge=0, le=23)] = None):
     """With a day and an hour, only turfs that are free right then, each with the price of that slot."""
+    if day is None:   # the same for everyone, so Vercel may answer instantly and refresh it behind the scenes
+        response.headers["Cache-Control"] = "public, max-age=0, s-maxage=30, stale-while-revalidate=300"
     rows = db.all(f"""select {FIELDS} from turf_card where is_active and not owner_suspended
                         and (strpos(lower(name), lower(%s)) > 0 or strpos(lower(location), lower(%s)) > 0)
                         and (%s::text is null or %s = any(sports))

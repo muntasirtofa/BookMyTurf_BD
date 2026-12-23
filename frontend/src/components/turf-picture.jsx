@@ -1,5 +1,6 @@
 // Shows the venue's own photo, or a drawing of a pitch when there is none.
 import { useId, useState } from 'react';
+import { pic } from '../lib/pictures.js';
 
 const PALETTES = [['#1f8a44', '#187338'], ['#2a7d5b', '#20694b'], ['#3b8a35', '#30752b'], ['#1c7a63', '#166552']];
 
@@ -34,13 +35,13 @@ function PitchArt({ seed, sports = [] }) {
 const REAL = ['/img/sports-grill.webp', '/img/under-the-roof.webp', '/img/oxysports.webp'];
 export const isExample = (src) => src?.startsWith('/img/') && !REAL.includes(src);
 
-/** `second` is shown while a card is hovered. */
-export function TurfPicture({ turf, image = turf.images?.[0], second, className = '' }) {
+/** `second` is shown while a card is hovered. `first` marks a picture that is on screen straight away. */
+export function TurfPicture({ turf, image = turf.images?.[0], second, first, sizes = '(min-width: 1024px) 400px, (min-width: 640px) 46vw, 92vw', className = '' }) {
   const [broken, setBroken] = useState(false);
   return (
     <div className={`photo overflow-hidden bg-night-2 ${className}`}>
-      {image && !broken ? <><img src={image} alt={turf.name} loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
-        {second && <img src={second} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} className="absolute inset-0 hidden size-full object-cover opacity-0 !transition-opacity !duration-700 group-hover:opacity-100 sm:block" />}</>
+      {image && !broken ? <><img {...pic(image, sizes)} alt={turf.name} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined} onError={() => setBroken(true)} className="size-full object-cover" />
+        {second && <img {...pic(second, sizes)} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} className="absolute inset-0 hidden size-full object-cover opacity-0 !transition-opacity !duration-700 group-hover:opacity-100 sm:block" />}</>
         : <PitchArt seed={turf.turf_id} sports={turf.sports} />}
     </div>
   );

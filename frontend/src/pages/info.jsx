@@ -1,3 +1,4 @@
+import { pic } from '../lib/pictures.js';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -10,7 +11,7 @@ export function About() {
     <>
       <PageHead title="A pitch should be easy to find">We are changing how people in Dhaka connect, play and enjoy their favourite games.</PageHead>
       <section className="wrap grid gap-12 pb-24 lg:grid-cols-2 lg:gap-20">
-        <img src="/img/sports-grill.webp" alt="Players on the covered pitch at Sports Grill at night" className="aspect-[4/3] w-full rounded-2xl object-cover" />
+        <img {...pic('/img/sports-grill.webp', '(min-width: 1024px) 620px, 92vw')} alt="Players on the covered pitch at Sports Grill at night" className="aspect-[4/3] w-full rounded-2xl object-cover" />
         <div className="self-center text-lg"><h2 className="title text-4xl">Who we are</h2><p className="mt-4">BookMyTurf BD was built out of a simple frustration: finding a place to play football or cricket at the weekend was a nightmare. Between calling several venues, checking who was free and handling cash, the joy of the game was lost before it began.</p><p className="mt-4">So we built one place that brings players and turf owners together, with free slots, prices and ratings side by side.</p></div>
       </section>
       <section className="mown py-20 sm:py-28"><div className="wrap grid gap-14 md:grid-cols-2">
@@ -30,7 +31,7 @@ export function Services() {
     <>
       <PageHead title="What we do">Everything you need to play, practise and compete in Dhaka.</PageHead>
       <section className="wrap grid items-center gap-10 pb-24 lg:grid-cols-2 lg:gap-20">
-        <img src="/img/training.webp" alt="Football training on artificial turf" className="aspect-[4/3] w-full rounded-2xl object-cover" />
+        <img {...pic('/img/training.webp', '(min-width: 1024px) 620px, 92vw')} alt="Football training on artificial turf" className="aspect-[4/3] w-full rounded-2xl object-cover" />
         <div><h2 className="display text-[clamp(2.8rem,6vw,4.8rem)]">Turf booking</h2><p className="mt-4 text-lg">Browse turfs across Dhaka, check which slots are free, and book in under a minute.</p><List items={['5v5, 7v7 and 9v9 football', 'Box cricket and open cricket', 'Live slot availability', 'Secure advance payment online']} /><Link to="/turfs" className="btn btn-main mt-7">Book a slot</Link></div>
       </section>
       <section className="bg-chalk py-24 text-night"><div className="wrap">
@@ -39,7 +40,7 @@ export function Services() {
       </div></section>
       <section className="wrap grid items-center gap-10 py-24 lg:grid-cols-2 lg:gap-20">
         <div><h2 className="display text-[clamp(2.8rem,6vw,4.8rem)]">Matches and tournaments</h2><p className="mt-4 text-lg">Planning a sports day for your office or a neighbourhood tournament? Tell us what you need and we will help you plan it.</p><List items={['Several turfs booked together', 'Referees and equipment', 'Trophies and jerseys', 'One person to talk to']} /><Link to="/contact" className="btn btn-main mt-7">Contact the event team</Link></div>
-        <img src="/img/pitch-dusk.webp" alt="A football on a turf pitch under a bright sky" className="aspect-[4/3] w-full rounded-2xl object-cover max-lg:order-first" />
+        <img {...pic('/img/pitch-dusk.webp', '(min-width: 1024px) 620px, 92vw')} alt="A football on a turf pitch under a bright sky" className="aspect-[4/3] w-full rounded-2xl object-cover max-lg:order-first" />
       </section>
     </>
   );

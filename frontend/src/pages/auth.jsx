@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Field, Problem, unplaced, useTitle } from '../components/ui.jsx';
+import { pic } from '../lib/pictures.js';
 import { post, safeNext } from '../lib/api.js';
 import { homeFor, useAuthActions, useUser } from '../lib/auth.js';
 import { SPORTS } from '../lib/format.js';
@@ -11,7 +12,7 @@ function Frame({ title, intro, children, photo = '/img/pitch-dusk.webp' }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <div className="mx-auto w-full max-w-xl px-5 pt-28 pb-14 sm:px-10"><h1 className="display text-[clamp(3rem,6vw,4.6rem)]">{title}</h1>{intro && <div className="mt-3 text-lg text-mist">{intro}</div>}<div className="mt-8">{children}</div></div>
-      <div className="relative hidden lg:block"><img src={photo} alt="" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(var(--color-night),transparent)]" /></div>
+      <div className="relative hidden lg:block"><img {...pic(photo, '50vw')} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(var(--color-night),transparent)]" /></div>
     </div>
   );
 }
@@ -40,6 +41,7 @@ export function Login() {
   if (user && !go.isPending && !go.isSuccess) return <Navigate to={next ?? homeFor(user)} replace />;
   return (
     <Frame title="Welcome back" intro={<>New here? <Link className="link text-chalk" to={`/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link></>}>
+      {params.get('ended') && !go.error && <p role="status" className="mb-6 rounded-xl bg-turf/30 px-4 py-3 font-semibold">You were logged out. Log in to carry on where you left off.</p>}
       <form className="grid gap-5" onSubmit={submit(go)}>
         <Field label="Email" type="email" autoComplete="email" required {...bind('email')} /><PasswordField label="Password" autoComplete="current-password" {...bind('password')} />
         <Problem error={go.error} /><button className="btn btn-main" disabled={go.isPending}>{go.isPending ? 'Logging in' : 'Log in'}</button>
@@ -76,7 +78,7 @@ export function Signup() {
         {!owner && <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Favourite sport (optional)" as="select" {...bind('favorite_sport')}><option value="">Choose a sport</option>{Object.entries(SPORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Field>
           <Field label="Gender (optional)" as="select" {...bind('gender')}><option value="">Prefer not to say</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Field></div>}
-        <PasswordField label="Password" autoComplete="new-password" minLength={8} hint="At least 8 characters." error={err.password} {...bind('password')} />
+        <PasswordField label="Password" autoComplete="new-password" minLength={8} hint="At least 8 characters. A few unrelated words work well." error={err.password} {...bind('password')} />
         <PasswordField label="Repeat password" autoComplete="new-password" error={differ && 'The passwords do not match.'} {...bind('again')} />
         <Problem error={unplaced(go.error, f)} /><button className="btn btn-main" disabled={go.isPending || differ}>{go.isPending ? 'Creating your account' : 'Create account'}</button>
       </form>

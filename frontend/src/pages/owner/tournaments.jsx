@@ -51,7 +51,7 @@ function Teams({ t }) {
     <><Problem error={act.error} />
       <ul className="border-t border-line">{data.map((r) => (
         <li key={r.reg_id} className="border-b border-line py-4 wrap-anywhere"><div className="flex items-start justify-between gap-4"><h3 className="text-lg font-semibold">{r.team_name}</h3>{r.reg_code && <p className="num pt-1 text-2xl tracking-wider"><span className="sr-only">Code </span>{r.reg_code}</p>}</div>
-          <p>{r.captain_name} <a className="link ml-2 inline-flex items-center gap-1.5" href={`tel:${r.captain_phone}`}><Phone className="size-4" aria-hidden="true" />{r.captain_phone}</a></p>
+          <p>{r.captain_name} <a className="link ml-2 inline-flex min-h-11 items-center gap-1.5" href={`tel:${r.captain_phone}`}><Phone className="size-4" aria-hidden="true" />{r.captain_phone}</a></p>
           <p className="text-mist">{taka(r.paid)} of {taka(t.entry_fee)} paid</p>
           {r.status === 'pending' && (no === r.reg_id
             ? <div className="mt-3 flex flex-wrap items-center gap-2"><p className="w-full">Turn this team away?{r.paid > 0 && ` You owe them a refund of ${taka(r.paid)}.`}</p><button className="btn btn-bad btn-small" disabled={act.isPending} onClick={() => act.mutate({ r, what: 'decline' })}>Decline team</button><button className="btn btn-line btn-small" onClick={() => setNo(null)}>Go back</button></div>

@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, IdCard, LogOut, Megaphone, X, MessageCircle, Newspaper, Star, Trophy, UserRound, UsersRound } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Count, useBadges } from '../../components/bell.jsx';
 import { Problem } from '../../components/ui.jsx';
+import { saving, warm } from '../../lib/ahead.js';
 import { api } from '../../lib/api.js';
 import { homeFor, useAuthActions, useUser } from '../../lib/auth.js';
 
@@ -42,8 +43,13 @@ export function Panel({ role, base, nav, hideBar }) {
   const { user, loading } = useUser();
   const { pathname, search } = useLocation();
   const out = useLogout();
+  const was = useRef(false);
+  if (user) was.current = true;
+  const mine = user?.role === role;
+  // Fetch the other pages of this panel in a quiet moment, so switching between them is instant.
+  useEffect(() => { if (!mine || saving()) return undefined; const t = setTimeout(() => nav.forEach(([to]) => warm(`${base}/${to}`)), 1500); return () => clearTimeout(t); }, [mine, base]);
   if (loading) return <div className="wrap pt-32"><div className="skeleton h-96" /></div>;
-  if (!user) return out.isPending || out.isSuccess ? null : <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
+  if (!user) return out.isPending || out.isSuccess ? null : <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}${was.current ? '&ended=1' : ''}`} replace />;
   if (user.role !== role) return <Navigate to={homeFor(user)} replace />;
   return (
     <div className="wrap grid gap-10 pt-26 pb-32 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-14 lg:pt-32 lg:pb-16">

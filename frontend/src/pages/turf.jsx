@@ -9,6 +9,8 @@ import { ReportDialog, ReviewDialog } from '../components/dialogs.jsx';
 import { PayForm } from '../components/pay-form.jsx';
 import { SlotGrid } from '../components/slots.jsx';
 import { Empty, Problem, Rating, useTitle } from '../components/ui.jsx';
+import { slotsAhead } from '../lib/ahead.js';
+import { pic } from '../lib/pictures.js';
 import { api, goToPayment, post } from '../lib/api.js';
 import { useUser } from '../lib/auth.js';
 import { addDays, day, hour, SPORTS, stamp, taka, today } from '../lib/format.js';
@@ -95,9 +97,9 @@ function Booking({ turf }) {
 function Hero({ turf, image }) {
   const [small, setSmall] = useState(false);
   return (
-    <div className="absolute inset-0 overflow-hidden" onLoadCapture={(e) => setSmall(e.target.naturalWidth < 700)}>
-      <TurfPicture key={image} turf={turf} image={image} className={`absolute inset-0 transition-[filter] ${small ? 'lg:scale-110 lg:blur-2xl' : ''}`} />
-      {small && <img src={image} alt="" className="absolute top-24 right-[4vw] z-1 hidden max-h-[calc(100%-9rem)] w-[min(38vw,520px)] rounded-3xl object-cover lg:block" />}
+    <div className="absolute inset-0 overflow-hidden" onLoadCapture={(e) => !e.target.srcset && setSmall(e.target.naturalWidth < 700)}>
+      <TurfPicture key={image} turf={turf} image={image} first sizes="100vw" className={`absolute inset-0 transition-[filter] ${small ? 'lg:scale-110 lg:blur-2xl' : ''}`} />
+      {small && <img src={image} alt="" loading="lazy" className="absolute top-24 right-[4vw] z-1 hidden max-h-[calc(100%-9rem)] w-[min(38vw,520px)] rounded-3xl object-cover lg:block" />}
     </div>
   );
 }
@@ -106,12 +108,14 @@ export default function Turf() {
   const { id } = useParams();
   const { user } = useUser();
   const { data: turf, error, refetch } = useQuery({ queryKey: ['turf', id, user?.user_id ?? 0], queryFn: () => api(`/turfs/${Number(id) || 0}`) });
+  const qc = useQueryClient(), [params] = useSearchParams();
+  useEffect(() => { const d = params.get('day'); if (/^\d{1,9}$/.test(id)) slotsAhead(qc, id, d >= today() && d <= addDays(today(), 7) ? d : today()); }, [id]);   // together with the turf, not after it
   const [dialog, setDialog] = useState(null), [shown, setShown] = useState(0);
   useTitle(turf?.name ?? 'Turf');
   useEffect(() => setShown(0), [id]);
   if (error?.status === 404) return <div className="pt-28"><Empty title="Turf not found" action={<Link className="btn btn-main" to="/turfs">See all turfs</Link>}>It may have been removed by its owner.</Empty></div>;
   if (error) return <div className="wrap pt-32"><Problem error={error} retry={refetch} /></div>;
-  if (!turf) return <div className="wrap pt-28"><div className="skeleton h-[55vh]" /></div>;
+  if (!turf) return <div className="wrap grid gap-12 pt-28 pb-10 lg:grid-cols-[1fr_minmax(420px,520px)] lg:gap-16" aria-busy="true"><div className="skeleton h-[40svh]" /><div className="skeleton h-[420px]" /></div>;
   return (
     <article>
       <div className="relative h-[clamp(340px,58svh,620px)]">
@@ -122,7 +126,7 @@ export default function Turf() {
       </div>
       <div className="wrap grid gap-12 py-10 lg:grid-cols-[1fr_minmax(420px,520px)] lg:gap-16">
         <div className="order-2 min-w-0 lg:order-1">
-          {turf.images.length > 1 && <div className="rail mb-8 !gap-3">{turf.images.map((src, i) => <button key={src} aria-label={`Photo ${i + 1}`} aria-pressed={i === shown} onClick={() => setShown(i)} className="overflow-hidden rounded-xl border-2 border-transparent aria-pressed:border-amber"><img src={src} alt="" className="h-20 w-28 object-cover" /></button>)}</div>}
+          {turf.images.length > 1 && <div className="rail mb-8 !gap-3">{turf.images.map((src, i) => <button key={src} aria-label={`Photo ${i + 1}`} aria-pressed={i === shown} onClick={() => setShown(i)} className="overflow-hidden rounded-xl border-2 border-transparent aria-pressed:border-amber"><img {...pic(src, '112px')} alt="" loading="lazy" className="h-20 w-28 object-cover" /></button>)}</div>}
           <p className="max-w-prose text-xl leading-relaxed">{turf.description || 'The owner has not added a description yet.'}</p>
           <dl className="mt-8 grid gap-x-10 border-t border-line sm:grid-cols-2">
             {[['Sports', turf.sports.map((s) => SPORTS[s]).join(', ')], ['Hours', turf.hours.slots ? `${hour(turf.hours.opens)} to ${hour(`${Number(turf.hours.last_slot.slice(0, 2)) + 1}:00`)}` : 'Closed for now'], ['Run by', turf.business_name], ['Slot length', '1 hour']].map(([k, v]) => <div key={k} className="flex justify-between gap-6 border-b border-line py-3.5"><dt className="text-mist">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}

@@ -1,5 +1,7 @@
 import { useReducedMotion, useScroll, useMotionValueEvent } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { saving } from '../lib/ahead.js';
+import { pic } from '../lib/pictures.js';
 
 /** The 3D pitch, tied to how far `track` has been scrolled. Falls back to a photo without WebGL. */
 export function Stage({ track }) {
@@ -28,14 +30,17 @@ export function Stage({ track }) {
       cleanup = () => { size.disconnect(); seen.disconnect(); removeEventListener('pointermove', move); el.removeEventListener('webglcontextlost', lost); s.dispose(); scene.current = null; };
       if (!bad) setState('ready');
     };
-    boot().catch((e) => { console.warn('3D scene unavailable:', e.message); if (!gone) setState('failed'); });
-    return () => { gone = true; cleanup(); };
+    if (saving()) { setState('failed'); return undefined; }   // the visitor asked to use less data
+    // The words, buttons and turfs come first. The 3D code is large, so it waits until the browser has a free moment.
+    const start = () => boot().catch((e) => { console.warn('3D scene unavailable:', e.message); if (!gone) setState('failed'); });
+    const wait = window.requestIdleCallback ? requestIdleCallback(start, { timeout: 600 }) : setTimeout(start, 300);
+    return () => { gone = true; (window.cancelIdleCallback ?? clearTimeout)(wait); cleanup(); };
   }, [still]);
 
   return (
     <div className="absolute inset-0 bg-[linear-gradient(#040907,#0f2218_55%,#0b2a16_56%,#07140c)]" aria-hidden="true">
-      {state === 'failed' ? <img src="/img/sports-grill.webp" alt="" className="size-full object-cover opacity-70" />
-        : <canvas ref={canvas} className={`size-full transition-opacity duration-1000 ${state === 'ready' ? 'opacity-100' : 'opacity-0'}`} />}
+      {state === 'failed' ? <img {...pic('/img/sports-grill.webp', '100vw')} alt="" className="size-full object-cover opacity-70" />
+        : <canvas ref={canvas} className={`size-full transition-opacity duration-700 ${state === 'ready' ? 'opacity-100' : 'opacity-0'}`} />}
     </div>
   );
 }

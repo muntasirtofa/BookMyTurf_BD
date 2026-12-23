@@ -3,12 +3,13 @@ import { ArrowLeft, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Empty, PageHead, Problem, useTitle } from '../components/ui.jsx';
+import { pic } from '../lib/pictures.js';
 import { api } from '../lib/api.js';
 import { useUser } from '../lib/auth.js';
 import { CATEGORIES, stamp } from '../lib/format.js';
 
 const FALLBACK = '/img/chalk-line.webp';
-const Picture = ({ src, className }) => <div className={`photo overflow-hidden rounded-2xl bg-night-2 ${className}`}><img src={src || FALLBACK} alt="" loading="lazy" className="size-full object-cover" onError={(e) => { if (!e.target.src.endsWith(FALLBACK)) e.target.src = FALLBACK; }} /></div>;
+const Picture = ({ src, className }) => <div className={`photo overflow-hidden rounded-2xl bg-night-2 ${className}`}><img {...pic(src || FALLBACK, '(min-width: 1024px) 620px, 92vw')} alt="" loading="lazy" className="size-full object-cover" onError={(e) => { if (!e.target.src.endsWith(FALLBACK)) { e.target.removeAttribute('srcset'); e.target.src = FALLBACK; } }} /></div>;
 const Meta = ({ b }) => <p className="text-[0.97rem] text-mist">{CATEGORIES[b.category]}, {stamp(b.created_at)}, {b.read_minutes} min read</p>;
 
 export default function Blog() {

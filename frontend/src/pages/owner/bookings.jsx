@@ -13,7 +13,7 @@ import { useBookings, useRefresh } from './shell.jsx';
 export const METHODS = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', card: 'Card' };
 const EMPTY = { waiting: ['Nothing to approve', 'New bookings land here once the player has paid the advance.'], upcoming: ['No upcoming matches', 'Bookings you approve show up here with their code.'], past: ['No past matches', 'Finished and cancelled bookings end up here.'], refunds: ['No refunds due', 'When a paid booking is declined or cancelled, the amount to return shows up here.'] };
 
-const Customer = ({ b }) => <span className="block">{b.event_name ? `${b.event_name}, by ${b.customer_name}` : b.customer_name}{b.customer_phone && <> <a className="link ml-2 inline-flex items-center gap-1.5 whitespace-nowrap" href={`tel:${b.customer_phone}`}><Phone className="size-4" aria-hidden="true" />{b.customer_phone}</a></>}</span>;
+const Customer = ({ b }) => <span className="block">{b.event_name ? `${b.event_name}, by ${b.customer_name}` : b.customer_name}{b.customer_phone && <> <a className="link ml-2 inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap" href={`tel:${b.customer_phone}`}><Phone className="size-4" aria-hidden="true" />{b.customer_phone}</a></>}</span>;
 const state = (b) => (b.refunded > 0 ? `${taka(b.refunded)} refunded` : b.refund_due > 0 ? `${taka(b.refund_due)} to refund` : b.status !== 'confirmed' ? { pending: 'Waiting for approval', cancelled: 'Cancelled', expired: 'Expired' }[b.status] : b.fully_paid ? 'Fully paid' : `${taka(b.remaining)} to collect`);
 
 function Collect({ b, done }) {

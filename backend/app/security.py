@@ -11,7 +11,7 @@ from .config import settings
 from .db import DB, Database
 from .errors import fail
 
-SESSION_DAYS = 7
+SESSION_DAYS = {"admin": 1}   # everyone else stays logged in for 7 days
 _N, _R, _P = 2**15, 8, 3   # scrypt cost, as recommended by OWASP
 
 
@@ -44,12 +44,12 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def start_session(db: DB, response: Response, user_id: int) -> None:
-    token = secrets.token_urlsafe(32)
-    db.run("delete from session where expires_at < now()")
+def start_session(db: DB, request: Request, response: Response, user_id: int, role: str) -> None:
+    token, days = secrets.token_urlsafe(32), SESSION_DAYS.get(role, 7)
+    db.run("delete from session where expires_at < now() or token_hash = %s", _token_hash(request.cookies.get(cookie_name(), "")))
     db.run("insert into session (token_hash, user_id, expires_at) values (%s, %s, now() + make_interval(days => %s))",
-           _token_hash(token), user_id, SESSION_DAYS)
-    response.set_cookie(cookie_name(), token, max_age=SESSION_DAYS * 86400, path="/",
+           _token_hash(token), user_id, days)
+    response.set_cookie(cookie_name(), token, max_age=days * 86400, path="/",
                         httponly=True, secure=settings.secure_cookies, samesite="lax")
 
 
@@ -62,6 +62,10 @@ def end_session(db: DB, request: Request, response: Response) -> None:
 def end_other_sessions(db: DB, request: Request, user_id: int) -> None:
     keep = _token_hash(request.cookies.get(cookie_name(), ""))
     db.run("delete from session where user_id = %s and token_hash <> %s", user_id, keep)
+
+
+def void_reset_codes(db: DB, user_id: int) -> None:
+    db.run("update password_reset set used_at = now() where user_id = %s and used_at is null", user_id)
 
 
 def optional_user(request: Request, db: Database) -> dict | None:

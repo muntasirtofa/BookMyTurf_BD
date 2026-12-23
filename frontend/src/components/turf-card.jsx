@@ -6,12 +6,12 @@ import { TurfPicture } from './turf-picture.jsx';
 import { Rating } from './ui.jsx';
 
 /** `turf.slot` is there when someone searched for a day and a time: the card then shows that slot's price and opens it. */
-export function TurfCard({ turf, className = '', tall = false }) {
+export function TurfCard({ turf, className = '', tall = false, first = false }) {
   const s = turf.slot;
   return (
     <div className={`relative ${className}`}><Link to={`/turfs/${turf.turf_id}${s ? `?day=${s.day}&slot=${s.slot_id}` : ''}`} className="group block rounded-2xl" draggable="false">
       <div className="relative">
-        <TurfPicture turf={turf} second={turf.images[1]} className={`rounded-2xl ${tall ? 'aspect-[4/5]' : 'aspect-[4/3]'}`} />
+        <TurfPicture turf={turf} first={first} sizes={tall ? '340px' : undefined} second={turf.images[1]} className={`rounded-2xl ${tall ? 'aspect-[4/5]' : 'aspect-[4/3]'}`} />
         <p className="absolute right-3 bottom-3 rounded-xl bg-night/90 px-3.5 pt-2.5 pb-1.5">{s ? <><span className="num text-2xl text-white">{taka(s.price)}</span> <span className="text-sm text-mist">{s.tag === 'deal' ? <s>{taka(s.usual_price)}</s> : `at ${hour(s.start_time)}`}</span></>
           : <><span className="num text-2xl text-white">{taka(turf.price_per_hour)}</span> <span className="text-sm text-mist">per hour</span></>}</p>
         {(s ? s.tag === 'deal' : turf.last_minute_off > 0) && <p className="absolute top-3 left-3 rounded-full bg-amber px-3 py-1 text-[0.9rem] font-semibold text-night">{s ? `${turf.last_minute_off}% off now` : `${turf.last_minute_off}% off last minute`}</p>}

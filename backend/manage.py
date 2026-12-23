@@ -96,11 +96,16 @@ def email_setup() -> None:
 
 
 def ask_password() -> str:
+    from pydantic import TypeAdapter, ValidationError
+    from app.fields import Password
     while True:
         a = getpass.getpass("New password (at least 8 characters, hidden while you type): ")
-        if not 8 <= len(a) <= 128:
-            print("Please use 8 to 128 characters.")
-        elif a != getpass.getpass("Type it again: "):
+        try:
+            TypeAdapter(Password).validate_python(a)
+        except ValidationError:
+            print("Please use 8 to 128 characters, and nothing easy to guess.")
+            continue
+        if a != getpass.getpass("Type it again: "):
             print("Those did not match.")
         else:
             return a
@@ -124,7 +129,7 @@ def create_admin() -> None:
 
 def set_password(email: str) -> None:
     from app.db import DB, pool
-    from app.security import hash_password
+    from app.security import hash_password, void_reset_codes
     with pool().connection() as conn:
         db = DB(conn)
         uid = db.val("select user_id from users where email = %s", email.strip().lower()) or sys.exit("No account has that email.")
@@ -132,6 +137,7 @@ def set_password(email: str) -> None:
         password = ask_password()
         db.run("update users set password_hash = %s where user_id = %s", hash_password(password), uid)
         db.run("delete from session where user_id = %s", uid)
+        void_reset_codes(db, uid)
     print("Password changed. That account has been logged out everywhere.")
 
 

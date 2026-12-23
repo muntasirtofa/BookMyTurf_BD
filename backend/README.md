@@ -70,4 +70,5 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 - Emails are saved in a queue together with the change they are about, sent right after the reply, and tried up to five times. Reset codes are the exception: they are sent directly and never stored.
 - People can switch booking emails off on their account page. Booking codes, security notices and messages from admins are always sent. Addresses ending in `.example` or `.test` are never mailed.
 - Alerts, reminders and emails waiting for another try go out while anyone has the site open. `GET /api/tick` does the same for a scheduler.
-- Passwords are hashed with scrypt, session tokens are stored as hashes, and login, sign-up and reset attempts are limited.
+- Passwords are hashed with scrypt, session tokens are stored as hashes, and login, sign-up and reset attempts are limited. One account accepts at most 60 login attempts an hour, wherever they come from.
+- Players and owners stay logged in for 7 days, admins for 1 day. Changing the email or password logs out every other device and cancels unused reset codes. Common passwords are refused.

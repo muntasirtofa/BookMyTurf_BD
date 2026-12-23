@@ -23,7 +23,7 @@ export default function Customers() {
         {!list.length ? <Empty title="No one found">Check the spelling and try again.</Empty> : <ul className="mt-6 border-t border-line">{list.map((c) => (
           <li key={c.user_id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line py-4">
             <Avatar id={c.user_id} name={c.name} />
-            <div className="min-w-0 flex-1 basis-48 wrap-anywhere"><h2 className="text-lg font-semibold">{c.name}</h2><a className="link inline-block py-1 text-mist" href={`mailto:${c.email}`}>{c.email}</a></div>
+            <div className="min-w-0 flex-1 basis-48 wrap-anywhere"><h2 className="text-lg font-semibold">{c.name}</h2><a className="link inline-flex min-h-11 items-center text-mist" href={`mailto:${c.email}`}>{c.email}</a></div>
             <div className="sm:text-right"><p><span className="num text-2xl">{taka(c.total_spent)}</span> for {plural(c.total_bookings, 'booking')}</p><p className="text-mist">Latest match {day(c.last_booking, { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
             <Link className="btn btn-line btn-small" aria-label={`Bookings by ${c.name}`} to={`/owner/bookings?q=${encodeURIComponent(c.name)}`}>Bookings</Link></li>))}</ul>}</>}
     </>
