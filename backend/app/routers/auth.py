@@ -59,6 +59,9 @@ def signup(body: SignUp, request: Request, response: Response, db: Database):
     if body.role == "owner":
         db.run("insert into owner (owner_id, business_name) values (%s, %s)", uid, body.business_name)
     start_session(db, response, uid)
+    hello = ("Your venue account is ready. Add your first turf with its hours and price, and players can book it straight away.", "/owner/turfs") if body.role == "owner" \
+        else ("Your account is ready. Find a turf that is free when you want to play, book it, and bring your friends.", "/turfs")
+    mail.queue(db, body.email, name, "Welcome to BookMyTurf BD", *hello)
     return {"user_id": uid, "name": name, "email": body.email, "role": body.role}
 
 
@@ -123,6 +126,10 @@ def verify_otp(body: Otp, request: Request, db: Database):
     return {"ok": True}
 
 
+def password_changed(db: DB, email: str, name: str) -> None:
+    mail.queue(db, email, name, "Your password was changed", "The password of your BookMyTurf BD account was just changed.\n\nIf this was not you, reset it from the login page straight away.", "/forgot")
+
+
 @router.post("/reset")
 def reset(body: Reset, request: Request, db: Database):
     limit(db, f"otp:{client_ip(request)}", 20, 15)
@@ -130,4 +137,5 @@ def reset(body: Reset, request: Request, db: Database):
     db.run("update users set password_hash = %s where user_id = %s", hash_password(body.new_password), row["user_id"])
     db.run("update password_reset set used_at = now() where reset_id = %s", row["reset_id"])
     db.run("delete from session where user_id = %s", row["user_id"])   # log out everywhere
+    password_changed(db, body.email, row["name"])
     return {"message": "Password updated. You can log in now."}

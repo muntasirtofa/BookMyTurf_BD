@@ -1,10 +1,12 @@
 """BookMyTurf BD API."""
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.background import BackgroundTask
 
-from . import errors
+from . import errors, mail
 from .config import settings
 from .db import Database
+from .domain import sweep
 from .routers import account, admin, analytics, auth, bookings, community, events, owner, payments, players, tournaments, turfs
 
 _docs = not settings.on_vercel
@@ -23,7 +25,16 @@ async def guard(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    if mail.waiting.is_set():
+        response.background = BackgroundTask(mail.deliver)
     return response
+
+
+@app.get("/api/tick")
+def tick(db: Database):
+    """For a scheduler: applies the time-based rules and sends reminders when nobody has the site open."""
+    sweep(db)
+    return {"ok": True}
 
 
 @app.get("/api/health")

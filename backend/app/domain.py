@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable
 
+from . import mail
 from .config import settings
 from .db import DB
 from .errors import fail
@@ -45,11 +46,20 @@ def money(v) -> str:
     return f"৳{v:,.0f}" if v == v.to_integral() else f"৳{v:,.2f}"
 
 
-def notify(db: DB, to: Iterable[int], kind: str, message: str, link: str | None = None, sender: int | None = None) -> None:
+def notify(db: DB, to: Iterable[int], kind: str, message: str, link: str | None = None, sender: int | None = None,
+           email: str | None = None) -> None:
+    """Shows up under the bell. With `email` as a subject line it is emailed too, unless the person switched that off."""
     ids = [i for i in dict.fromkeys(to) if i and i != sender]
     if ids:
         db.run("""insert into notification (recipient_id, sender_id, type, message, link)
                   select unnest(%s::bigint[]), %s, %s, %s, %s""", ids, sender, kind, message[:1000], link)
+        if email and settings.email_enabled:
+            for u in db.all("select email, name from users where user_id = any(%s) and email_updates and suspended_at is null", ids):
+                mail.queue(db, u["email"], u["name"], email, message, link)
+
+
+def tell_admins(db: DB, kind: str, message: str, link: str, email: str) -> None:
+    notify(db, [a["user_id"] for a in db.all("select user_id from users where role = 'admin'")], kind, message, link, email=email)
 
 
 def new_code(db: DB) -> str:
@@ -170,7 +180,7 @@ def sweep(db: DB, force: bool = False) -> None:
     db.run("""update tournament_registration set status = 'expired' where reg_id in (
                 select reg_id from tournament_registration where status = 'awaiting_payment' and hold_expires_at <= now()
                 for update skip locked)""")
-    db.run("""
+    lost = db.all("""
         with doomed as (
           select b.booking_id, e.event_id, e.name from booking b join event e using (event_id)
           where b.status = 'reserved' and e.status = 'open' and (
@@ -183,25 +193,34 @@ def sweep(db: DB, force: bool = False) -> None:
         ), closed as (
           update event set status = 'cancelled' where event_id in (select event_id from doomed)
         )
-        insert into notification (recipient_id, type, message, link)
-        select p.user_id, 'event_cancelled',
-               'The event "' || d.name || '" was cancelled because it was not filled or paid for in time.',
-               '/app/feed'
-        from doomed d join event_participant p using (event_id)""",
-           today(), today() + timedelta(days=EVENT_FILL_DAYS), EVENT_PAY_HOURS)
+        select d.name, array_agg(p.user_id) as players from doomed d join event_participant p using (event_id) group by d.event_id, d.name""",
+                  today(), today() + timedelta(days=EVENT_FILL_DAYS), EVENT_PAY_HOURS)
+    for e in lost:
+        notify(db, e["players"], "event_cancelled", f'The event "{e["name"]}" was cancelled because it was not filled or paid for in time.', "/app/feed", email="Your game was cancelled")
     # People waiting for a slot hear about it once it is really free again.
     db.run("delete from slot_alert where play_date < %s", today())
-    db.run(f"""
-        with free as (
+    free = db.all(f"""
           delete from slot_alert a using slot s, turf t
           where s.slot_id = a.slot_id and t.turf_id = s.turf_id and s.is_active and t.is_active and a.play_date + s.start_time > %s
             and not exists (select from booking b where b.slot_id = a.slot_id and b.play_date = a.play_date and {LIVE})
             and not exists (select from slot_block k where k.slot_id = a.slot_id and k.play_date = a.play_date)
             and not exists (select from tournament o where o.turf_id = t.turf_id and o.play_date = a.play_date and o.cancelled_at is null)
-          returning a.user_id, a.slot_id, a.play_date, s.start_time, t.turf_id, t.name
-        )
-        insert into notification (recipient_id, type, message, link)
-        select user_id, 'slot_open', 'A slot you wanted is free: "' || name || '" on ' || to_char(play_date, 'FMDy FMDD Mon') || ', '
-               || to_char(play_date + start_time, 'FMHH12 AM') || '. Book it before someone else does.',
-               '/turfs/' || turf_id || '?day=' || play_date || '&slot=' || slot_id
-        from free""", now().replace(tzinfo=None))
+          returning a.user_id, a.slot_id, a.play_date, s.start_time, t.turf_id, t.name""", now().replace(tzinfo=None))
+    for a in free:
+        notify(db, [a["user_id"]], "slot_open", f'A slot you wanted is free: "{a["name"]}" on {when(a["play_date"], a["start_time"])}. Book it before someone else does.',
+               f"/turfs/{a['turf_id']}?day={a['play_date']}&slot={a['slot_id']}", email="A slot you wanted is free")
+    # One reminder in the last 24 hours before a match, for everyone playing. Not for matches booked at such short notice.
+    local = now().replace(tzinfo=None)
+    soon = db.all("""
+        update booking b set reminded_at = now() from slot s, turf t
+        where s.slot_id = b.slot_id and t.turf_id = b.turf_id and b.status = 'confirmed' and b.reminded_at is null
+          and b.play_date + s.start_time > %s and b.play_date + s.start_time <= %s + interval '24 hours'
+          and b.created_at at time zone 'Asia/Dhaka' < b.play_date + s.start_time - interval '24 hours'
+        returning b.play_date, s.start_time, t.name, t.location, b.booking_code,
+                  array(select b.user_id union select user_id from booking_guest g where g.booking_id = b.booking_id
+                        union select user_id from event_participant p where p.event_id = b.event_id) as players""", local, local)
+    for m in soon:
+        notify(db, m["players"], "reminder", f'You play at "{m["name"]}", {m["location"]} on {when(m["play_date"], m["start_time"])}. The booking code is {m["booking_code"]}.',
+               "/app/bookings", email="Your match is coming up")
+    if settings.email_enabled and db.val("select exists (select from email_queue where send_after <= now())"):
+        mail.waiting.set()

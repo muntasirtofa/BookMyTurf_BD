@@ -2,6 +2,7 @@
 
   python backend/manage.py db-setup                  create the app's database login
   python backend/manage.py check                     test the database connection
+  python backend/manage.py email-setup               connect Gmail and send yourself a test email
   python backend/manage.py create-admin              add an admin account
   python backend/manage.py set-password EMAIL        set a new password for any account
 """
@@ -63,6 +64,35 @@ def check() -> None:
             print("Migration 0003 has not been applied yet.")
         if not db.val("select to_regclass('public.admin_log') is not null"):
             print("Migration 0004 has not been applied yet.")
+        if not db.val("select to_regclass('public.email_queue') is not null"):
+            print("Migration 0005 has not been applied yet.")
+            return
+    from app.config import settings
+    print("Email is on." if settings.email_enabled else "Email is off. Turn it on with:  python backend/manage.py email-setup")
+
+
+def email_setup() -> None:
+    """Saves the Gmail login only after Gmail has accepted it and taken a test email."""
+    import smtplib
+    from app import mail
+    from app.config import settings
+    print("You need a Gmail app password, not your normal one. Make a new one here (2-Step Verification must be on):\n"
+          "https://myaccount.google.com/apppasswords\n")
+    settings.smtp_user = input("Gmail address: ").strip()
+    settings.smtp_password = "".join(getpass.getpass("App password, 16 letters (hidden while you type): ").split())
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+", settings.smtp_user) or not re.fullmatch(r"[A-Za-z]{16}", settings.smtp_password):
+        sys.exit("That does not look right. The app password has 16 letters. Nothing was saved.")
+    try:
+        with mail.connect() as smtp:
+            smtp.send_message(mail.compose(settings.smtp_user, "Admin", "Your site can send email", "This is a test from BookMyTurf BD. Booking updates, reset codes and replies now go out from this address."))
+    except smtplib.SMTPAuthenticationError:
+        sys.exit("Gmail refused this login. Check the address, and that the app password is new and typed fully. Nothing was saved.")
+    except (smtplib.SMTPException, OSError) as e:
+        sys.exit(f"Gmail could not be reached ({type(e).__name__}). Nothing was saved.")
+    write_env(ENV, "SMTP_USER", settings.smtp_user)
+    write_env(ENV, "SMTP_PASSWORD", settings.smtp_password)
+    print("It works. A test email is on its way to you, and the login is saved in .env (this file is never pushed to GitHub).\n"
+          "Restart the API to use it.")
 
 
 def ask_password() -> str:
@@ -108,14 +138,14 @@ def set_password(email: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("db-setup", "check", "create-admin"):
+    for name in ("db-setup", "check", "email-setup", "create-admin"):
         sub.add_parser(name)
     sub.add_parser("set-password").add_argument("email")
     args = parser.parse_args()
     if args.command == "set-password":
         set_password(args.email)
     else:
-        {"db-setup": db_setup, "check": check, "create-admin": create_admin}[args.command]()
+        {"db-setup": db_setup, "check": check, "email-setup": email_setup, "create-admin": create_admin}[args.command]()
 
 
 if __name__ == "__main__":

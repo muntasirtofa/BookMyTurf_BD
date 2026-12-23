@@ -116,11 +116,11 @@ def cancel_booking(db: DB, booking_id: int, user: dict) -> None:
         db.run("update event set status = 'cancelled' where event_id = %s", b["event_id"])
         players = db.all("select user_id from event_participant where event_id = %s", b["event_id"])
         notify(db, [p["user_id"] for p in players], "event_cancelled",
-               f'The event "{b["event_name"]}" was cancelled by its organiser.', "/app/feed", user["user_id"])
+               f'The event "{b["event_name"]}" was cancelled by its organiser.', "/app/feed", user["user_id"], email="Your game was cancelled")
     if b["status"] in ("pending", "confirmed"):
         notify(db, [b["owner_id"]], "booking",
                f'{user["name"]} cancelled the booking for "{b["turf_name"]}" on {when(b["play_date"], b["start_time"])}.',
-               "/owner/bookings", user["user_id"])
+               "/owner/bookings", user["user_id"], email="A booking was cancelled")
 
 
 @router.post("/{booking_id}/cancel")

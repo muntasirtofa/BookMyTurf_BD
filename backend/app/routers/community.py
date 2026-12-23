@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import Field
 
 from ..db import DB, Database
-from ..domain import notify
+from ..domain import notify, tell_admins
 from ..errors import fail
 from ..fields import Email, ImageUrl, Input, line, text
 from ..security import Player, User, client_ip, limit
@@ -117,6 +117,7 @@ def report_player(player_id: int, body: Reason, user: Player, db: Database):
     _player(db, player_id, user["user_id"])
     db.run("insert into report (reporter_id, type, reported_user_id, description) values (%s, 'user', %s, %s)",
            user["user_id"], player_id, body.reason)
+    tell_admins(db, "report", f'{user["name"]} reported a player.', "/admin/reports", "New report to check")
     return {"ok": True}
 
 
@@ -225,4 +226,5 @@ def contact(body: Contact, request: Request, db: Database):
     if not body.website:
         db.run("insert into contact_query (name, email, phone, message) values (%s, %s, %s, %s)",
                body.name, body.email, body.phone or None, body.message)
+        tell_admins(db, "message", f"New message from {body.name}. Read and answer it in your panel.", "/admin/messages", "New message from the contact page")
     return {"ok": True}

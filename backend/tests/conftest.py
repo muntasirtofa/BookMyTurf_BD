@@ -59,7 +59,7 @@ def sql(server):
 
 @pytest.fixture(autouse=True)
 def fresh_limits(sql):
-    sql("delete from rate_limit")
+    sql("delete from rate_limit; delete from email_queue")
 
 
 @pytest.fixture
@@ -67,7 +67,18 @@ def outbox(monkeypatch):
     sent = []
     monkeypatch.setattr(settings, "smtp_user", "test@example.com")
     monkeypatch.setattr(settings, "smtp_password", "x")
-    monkeypatch.setattr(mail, "send", lambda to, name, subject, body: sent.append((to, subject, body)) or True)
+    monkeypatch.setattr(mail, "reachable", lambda address: True)
+
+    class Server:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def send_message(self, msg):
+            sent.append((msg["To"].addresses[0].addr_spec, msg["Subject"], msg.get_body(("plain",)).get_content()))
+    monkeypatch.setattr(mail, "connect", Server)
     return sent
 
 

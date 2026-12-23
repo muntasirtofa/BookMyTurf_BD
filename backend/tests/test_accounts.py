@@ -53,7 +53,7 @@ def test_csrf_header_is_required(new_user):
 def test_every_private_route_needs_the_right_role(server, new_user, admin):
     """Walks the whole API, so a forgotten check on any route fails here."""
     public = {("post", "/api/auth/signup"), ("post", "/api/auth/login"), ("post", "/api/auth/logout"), ("post", "/api/auth/forgot"),
-              ("post", "/api/auth/verify-otp"), ("post", "/api/auth/reset"), ("post", "/api/contact"), ("get", "/api/health"),
+              ("post", "/api/auth/verify-otp"), ("post", "/api/auth/reset"), ("post", "/api/contact"), ("get", "/api/health"), ("get", "/api/tick"),
               ("get", "/api/me/session"), ("get", "/api/turfs"), ("get", "/api/turfs/{turf_id}"), ("get", "/api/turfs/{turf_id}/slots"),
               ("get", "/api/events"), ("get", "/api/events/{event_id}"), ("get", "/api/tournaments"), ("get", "/api/tournaments/{tournament_id}"),
               ("get", "/api/blogs"), ("get", "/api/blogs/{blog_id}")}
@@ -87,6 +87,7 @@ def test_login_rate_limit(new_user, guest):
 
 def test_password_reset(new_user, guest, outbox, sql):
     u = new_user()
+    outbox.clear()   # the welcome email
     a = guest.ok("POST", "/auth/forgot", email=u.email)
     assert a == guest.ok("POST", "/auth/forgot", email="nobody@test.example") and len(outbox) == 1
     otp = outbox[0][2].split("Your code is ")[1][:6]
@@ -101,6 +102,7 @@ def test_password_reset(new_user, guest, outbox, sql):
 
 def test_reset_code_cannot_be_guessed(new_user, guest, outbox, sql):
     u = new_user()
+    outbox.clear()
     guest.ok("POST", "/auth/forgot", email=u.email)
     otp = outbox[0][2].split("Your code is ")[1][:6]
     wrong = f"{(int(otp) + 1) % 10**6:06d}"

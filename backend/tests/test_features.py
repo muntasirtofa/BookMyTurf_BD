@@ -86,7 +86,7 @@ def test_slot_alert_fires_once_when_free(owner, new_user):
     b.ok("GET", "/me/badges")
     b.ok("GET", "/me/badges")
     news = [n for n in b.ok("GET", "/me/notifications") if n["type"] == "slot_open"]
-    assert len(news) == 1 and news[0]["link"] == f"/turfs/{owner.turf}?day={day}&slot={s}" and "6 PM" in news[0]["message"]
+    assert len(news) == 1 and news[0]["link"] == f"/turfs/{owner.turf}?day={day}&slot={s}" and "6:00 PM" in news[0]["message"]
     assert b.ok("GET", "/players/me/alerts") == []
 
 

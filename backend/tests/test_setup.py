@@ -31,3 +31,25 @@ def test_admin_account_and_new_password(server, sql, monkeypatch):
     c.ok("POST", "/auth/login", email="boss@test.example", password="second password")
     with pytest.raises(SystemExit):
         manage.set_password("nobody@test.example")
+
+
+def test_email_setup_saves_only_a_login_that_works(tmp_path, monkeypatch, outbox):
+    import smtplib
+    from app import mail
+    env = tmp_path / ".env"
+    (tmp_path / ".env.example").write_text("DATABASE_URL=\nSMTP_USER=\nSMTP_PASSWORD=\n", encoding="utf-8")
+    monkeypatch.setattr(manage, "ENV", env)
+    monkeypatch.setattr("builtins.input", lambda _: "me@gmail.com")
+    monkeypatch.setattr(manage.getpass, "getpass", lambda _: "abcd efgh ijkl mnop")
+    works = mail.connect
+
+    def refused():
+        raise smtplib.SMTPAuthenticationError(535, b"no")
+    monkeypatch.setattr(mail, "connect", refused)
+    with pytest.raises(SystemExit, match="refused"):
+        manage.email_setup()
+    assert not env.exists()
+    monkeypatch.setattr(mail, "connect", works)
+    manage.email_setup()
+    assert "SMTP_USER=me@gmail.com\nSMTP_PASSWORD=abcdefghijklmnop\n" in env.read_text(encoding="utf-8")
+    assert outbox[-1][:2] == ("me@gmail.com", "Your site can send email")

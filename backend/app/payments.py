@@ -109,10 +109,10 @@ def _settle_booking(db: DB, p: dict) -> bool:
             ok = False
     at = when(b["play_date"], b["start_time"])
     if ok:
-        notify(db, [b["owner_id"]], "booking", f'New booking for "{b["turf_name"]}" on {at}. Please approve it.', "/owner/bookings", b["user_id"])
-        notify(db, [b["user_id"]], "booking", f'We received {money(p["amount"])} for "{b["turf_name"]}" on {at}. The owner will approve it soon.', "/app/bookings")
+        notify(db, [b["owner_id"]], "booking", f'New booking for "{b["turf_name"]}" on {at}. Please approve it.', "/owner/bookings", b["user_id"], email="New booking to approve")
+        notify(db, [b["user_id"]], "booking", f'We received {money(p["amount"])} for "{b["turf_name"]}" on {at}. The owner will approve it soon.', "/app/bookings", email="We received your payment")
     else:
-        notify(db, [b["user_id"]], "refund", f'Your {money(p["amount"])} payment for "{b["turf_name"]}" on {at} arrived too late and the slot is gone. A refund is due.', "/app/bookings")
+        notify(db, [b["user_id"]], "refund", f'Your {money(p["amount"])} payment for "{b["turf_name"]}" on {at} arrived too late and the slot is gone. A refund is due.', "/app/bookings", email="A refund is due")
     return ok
 
 
@@ -132,8 +132,8 @@ def _settle_registration(db: DB, p: dict) -> bool:
         except UniqueViolation:
             ok = False
     if ok:
-        notify(db, [t["creator_id"]], "tournament", f'Team "{r["team_name"]}" registered for "{t["name"]}". Please approve it.', "/owner/tournaments", r["user_id"])
-        notify(db, [r["user_id"]], "tournament", f'We received {money(p["amount"])} for "{t["name"]}". The organiser will approve your team soon.', "/app/bookings")
+        notify(db, [t["creator_id"]], "tournament", f'Team "{r["team_name"]}" registered for "{t["name"]}". Please approve it.', "/owner/tournaments", r["user_id"], email="New team to approve")
+        notify(db, [r["user_id"]], "tournament", f'We received {money(p["amount"])} for "{t["name"]}". The organiser will approve your team soon.', "/app/bookings", email="We received your payment")
     else:
-        notify(db, [r["user_id"]], "refund", f'Your {money(p["amount"])} payment for "{t["name"]}" arrived too late. A refund is due.', "/app/bookings")
+        notify(db, [r["user_id"]], "refund", f'Your {money(p["amount"])} payment for "{t["name"]}" arrived too late. A refund is due.', "/app/bookings", email="A refund is due")
     return ok

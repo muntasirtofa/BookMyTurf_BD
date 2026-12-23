@@ -15,6 +15,8 @@ Find, compare and book football and cricket turfs in Dhaka. This is a full rebui
 - **Turf owners** manage turfs and slots, approve bookings, collect the remaining payment with a booking code, take phone bookings, set busy-hour prices and last-minute discounts, check players in, run coupons and tournaments, reply to reviews, and see revenue, busy hours and advice drawn from their own numbers.
 - **Admins** follow the whole business on an analytics overview, suspend and restore accounts, send announcements, moderate events, tournaments and blogs, handle reports, and answer contact messages. Every admin action is written to a log.
 
+Everyone gets notifications in the site as things happen, and emails for what matters: booking codes, payments, refunds, cancellations and match reminders.
+
 ## Progress
 
 - [x] 1. Database

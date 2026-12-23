@@ -8,6 +8,7 @@ PostgreSQL 17 on Supabase.
 | `migrations/0002_security.sql` | Access rules |
 | `migrations/0003_tournament_cancel.sql` | Tournaments can be cancelled without losing their records |
 | `migrations/0004_features.sql` | Slot prices, closed slots, saved turfs, slot alerts, cost splitting, check-in, review replies, suspensions, announcements and the admin log |
+| `migrations/0005_email_queue.sql` | Emails waiting to be sent, match reminders, and the switch for booking emails |
 | `seed.sql` | Sports, 9 turfs, slots, coupons, demo events and articles |
 | `demo-history.sql` | Optional: 40 invented players with six months of bookings, so the charts have something to show |
 | `tests/` | Runs all of the above on a throwaway local PostgreSQL and checks the rules |

@@ -131,7 +131,7 @@ def join(event_id: int, user: Player, db: Database):
     if full:
         db.run("update event set filled_at = now() where event_id = %s", event_id)
         notify(db, [e["creator_id"]], "event_full",
-               f'"{e["name"]}" is full! Pay the advance within {EVENT_PAY_HOURS} hours to confirm it.', f"/app/feed?event={event_id}")
+               f'"{e["name"]}" is full! Pay the advance within {EVENT_PAY_HOURS} hours to confirm it.', f"/app/feed?event={event_id}", email="Your game is full, pay to confirm it")
     return {"is_full": full}
 
 

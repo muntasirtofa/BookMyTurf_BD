@@ -4,12 +4,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field
 
+from .. import mail
 from ..db import Database
 from ..domain import now, sweep, today
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
 from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit
-from .auth import Sport
+from .auth import Sport, password_changed
 
 router = APIRouter(prefix="/me", tags=["account"])
 
@@ -23,6 +24,7 @@ class Profile(Input):
     business_name: line(2, 150) | None = None
     current_password: Annotated[str, Field(max_length=128)] | None = None
     new_password: Password | None = None
+    email_updates: bool | None = None   # left out: stays as it is
 
 
 @router.get("/session")
@@ -34,7 +36,7 @@ def session(user: MaybeUser):
 def me(user: User, db: Database):
     uid = user["user_id"]
     profile = db.one("""select u.user_id, u.name, u.email, u.role::text as role, u.gender, s.name as favorite_sport,
-                               u.created_at, o.business_name,
+                               u.created_at, u.email_updates, o.business_name,
                                coalesce((select array_agg(phone_number order by phone_id) from user_phone p where p.user_id = u.user_id), '{}') as phones
                         from users u left join sport s on s.sport_id = u.favorite_sport
                         left join owner o on o.owner_id = u.user_id where u.user_id = %s""", uid)
@@ -69,12 +71,15 @@ def update(body: Profile, user: User, request: Request, db: Database):
         stored = db.val("select password_hash from users where user_id = %s", uid)
         if not body.current_password or not check_password(body.current_password, stored):
             fail(403, "Enter your current password to change your email or password.")
-    db.run("""update users set name = %s, email = %s, gender = %s,
+    db.run("""update users set name = %s, email = %s, gender = %s, email_updates = coalesce(%s, email_updates),
               favorite_sport = (select sport_id from sport where name = %s) where user_id = %s""",
-           body.name, body.email, body.gender, body.favorite_sport, uid)
+           body.name, body.email, body.gender, body.email_updates, body.favorite_sport, uid)
+    if body.email != user["email"]:   # tell the old address, in case someone else did this
+        mail.queue(db, user["email"], user["name"], "Your email address was changed", "The email address of your BookMyTurf BD account was just changed.\n\nIf this was not you, please contact us straight away.", "/contact")
     if body.new_password:
         db.run("update users set password_hash = %s where user_id = %s", hash_password(body.new_password), uid)
         end_other_sessions(db, request, uid)
+        password_changed(db, body.email, body.name)
     db.run("delete from user_phone where user_id = %s", uid)
     for phone in dict.fromkeys(body.phones):
         db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, phone)

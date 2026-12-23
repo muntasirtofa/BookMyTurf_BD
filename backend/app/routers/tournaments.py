@@ -80,7 +80,7 @@ def register(tournament_id: int, body: Registration, user: Player, db: Database)
                     tournament_id, user["user_id"], body.team_name, body.captain_name, body.captain_phone, body.captain_email,
                     "pending" if free else "awaiting_payment", HOLD_MINUTES)
     if free:
-        notify(db, [t["creator_id"]], "tournament", f'Team "{body.team_name}" registered for "{t["name"]}". Please approve it.', "/owner/tournaments", user["user_id"])
+        notify(db, [t["creator_id"]], "tournament", f'Team "{body.team_name}" registered for "{t["name"]}". Please approve it.', "/owner/tournaments", user["user_id"], email="New team to approve")
         return {"reg_id": reg_id, "redirect_url": None}
     return {"reg_id": reg_id, **payments.start(db, user, t["advance_fee"], f"Registration for {t['name']}", reg_id=reg_id)}
 

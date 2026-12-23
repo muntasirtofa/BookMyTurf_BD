@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from pydantic import Field
 
 from ..db import Database
-from ..domain import BOOKING_DAYS_AHEAD, LIVE, day_slots, discounted, find_coupon, has_started, notify, now, slot_price, sweep, today
+from ..domain import BOOKING_DAYS_AHEAD, LIVE, day_slots, discounted, find_coupon, has_started, notify, now, slot_price, sweep, tell_admins, today
 from ..errors import fail
 from ..fields import Input, line, text
 from ..security import MaybeUser, Player, User, limit
@@ -117,7 +117,8 @@ def review(turf_id: int, body: Review, user: Player, db: Database):
 @router.post("/{turf_id}/report", status_code=201)
 def report(turf_id: int, body: Report, user: User, db: Database):
     limit(db, f"report:{user['user_id']}", 10, 60)
-    db.val("select 1 from turf where turf_id = %s", turf_id) or fail(404, "Turf not found.")
+    name = db.val("select name from turf where turf_id = %s", turf_id) or fail(404, "Turf not found.")
     db.run("insert into report (reporter_id, type, reported_turf_id, description) values (%s, 'turf', %s, %s)",
            user["user_id"], turf_id, body.reason)
+    tell_admins(db, "report", f'{user["name"]} reported the turf "{name}".', "/admin/reports", "New report to check")
     return {"ok": True}

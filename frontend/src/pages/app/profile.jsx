@@ -27,9 +27,9 @@ function useSave(body, more) {
 
 function Details({ me }) {
   const player = me.role === 'player', owner = me.role === 'owner';
-  const [f, setF] = useState({ name: me.name, email: me.email, phone: me.phones[0] ?? '', phone2: me.phones[1] ?? '', gender: me.gender ?? '', favorite_sport: me.favorite_sport ?? '', business_name: me.business_name ?? '', current_password: '' });
+  const [f, setF] = useState({ name: me.name, email: me.email, phone: me.phones[0] ?? '', phone2: me.phones[1] ?? '', gender: me.gender ?? '', favorite_sport: me.favorite_sport ?? '', business_name: me.business_name ?? '', email_updates: me.email_updates, current_password: '' });
   const newEmail = f.email.trim().toLowerCase() !== me.email;
-  const save = useSave(() => ({ name: f.name, email: f.email, phones: [f.phone, f.phone2].filter((p) => p.trim()), gender: f.gender || null, favorite_sport: f.favorite_sport || null, ...(owner && { business_name: f.business_name }), ...(newEmail && { current_password: f.current_password }) }), () => setF((o) => ({ ...o, current_password: '' })));
+  const save = useSave(() => ({ name: f.name, email: f.email, email_updates: f.email_updates, phones: [f.phone, f.phone2].filter((p) => p.trim()), gender: f.gender || null, favorite_sport: f.favorite_sport || null, ...(owner && { business_name: f.business_name }), ...(newEmail && { current_password: f.current_password }) }), () => setF((o) => ({ ...o, current_password: '' })));
   const errors = save.error?.fields ?? {};
   const bind = (k) => ({ value: f[k], error: errors[k], onChange: (e) => { save.reset(); setF({ ...f, [k]: e.target.value }); } });
   // The server reports phone problems by position in the list.
@@ -45,6 +45,7 @@ function Details({ me }) {
       {player && <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Favourite sport" as="select" {...bind('favorite_sport')}><option value="">None chosen</option>{Object.entries(SPORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Field>
         <Field label="Gender" as="select" {...bind('gender')}><option value="">Prefer not to say</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Field></div>}
+      <label className="flex min-h-11 cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 size-5 flex-none accent-amber" checked={f.email_updates} onChange={() => { save.reset(); setF({ ...f, email_updates: !f.email_updates }); }} /><span><span className="font-semibold">Email me about my bookings and matches</span><span className="block text-[0.95rem] text-mist">Booking codes, password resets and warnings are always emailed. Everything also shows up under the bell.</span></span></label>
       <Problem error={unplaced(save.error, { ...f, phones: 1, 0: 1, 1: 1 })} />
       <div className="flex items-center gap-4"><button className="btn btn-main" disabled={save.isPending}>{save.isPending ? 'Saving' : 'Save changes'}</button>{save.isSuccess && <p role="status" className="font-semibold text-lit">Saved</p>}</div>
     </form>

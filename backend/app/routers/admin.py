@@ -59,7 +59,7 @@ def remove(source: Literal["event", "tournament", "blog"], item_id: int, body: R
             db.run("update booking set status = 'cancelled' where booking_id = %s and status in ('reserved', 'pending', 'confirmed')", b["booking_id"])
             db.run("update payment set status = 'refund_due' where booking_id = %s and status = 'completed'", b["booking_id"])
         others = db.all("select user_id from event_participant where event_id = %s and user_id <> %s", item_id, author)
-        notify(db, [p["user_id"] for p in others], "event_cancelled", f'The event "{title}" was removed by our team.', "/app/feed")
+        notify(db, [p["user_id"] for p in others], "event_cancelled", f'The event "{title}" was removed by our team.', "/app/feed", email="Your game was cancelled")
     elif source == "tournament":
         t = db.one("select * from tournament where tournament_id = %s and cancelled_at is null for update", item_id) or fail(404, "Tournament not found.")
         author, title = t["creator_id"], t["name"]
@@ -72,8 +72,7 @@ def remove(source: Literal["event", "tournament", "blog"], item_id: int, body: R
     if author:
         notify(db, [author], "removed", f'"{title}" was removed by our team. Reason: {body.reason}')
         person = db.one("select name, email from users where user_id = %s", author)
-        db.commit()
-        emailed = mail.send(person["email"], person["name"], "Your content has been removed",
+        emailed = mail.queue(db, person["email"], person["name"], "Your content has been removed",
                             f'"{title}" was removed by our team for this reason:\n\n{body.reason}\n\nIf you have questions, please contact us.')
     return {"emailed": emailed}
 
@@ -101,8 +100,7 @@ def suspend(user_id: int, body: Remove, user: Admin, db: Database):
     db.run("update users set suspended_at = now(), suspend_reason = %s where user_id = %s", body.reason, user_id)
     db.run("delete from session where user_id = %s", user_id)
     log(db, user, "Suspended account", f'{person["name"]}. Reason: {body.reason}')
-    db.commit()
-    return {"emailed": mail.send(person["email"], person["name"], "Your account is suspended", f"Your BookMyTurf BD account is suspended for this reason:\n\n{body.reason}\n\nIf you think this is a mistake, please contact us.")}
+    return {"emailed": mail.queue(db, person["email"], person["name"], "Your account is suspended", f"Your BookMyTurf BD account is suspended for this reason:\n\n{body.reason}\n\nIf you think this is a mistake, please contact us.")}
 
 
 @router.post("/users/{user_id}/restore")
@@ -112,8 +110,7 @@ def restore(user_id: int, user: Admin, db: Database):
         fail(409, "This account is not suspended.")
     db.run("update users set suspended_at = null, suspend_reason = null where user_id = %s", user_id)
     log(db, user, "Restored account", person["name"])
-    db.commit()
-    return {"emailed": mail.send(person["email"], person["name"], "Your account is open again", "Your BookMyTurf BD account works again. You can log in as usual.")}
+    return {"emailed": mail.queue(db, person["email"], person["name"], "Your account is open again", "Your BookMyTurf BD account works again. You can log in as usual.")}
 
 
 @router.get("/log")
@@ -172,8 +169,7 @@ def warn(report_id: int, body: Message, user: Admin, db: Database):
     db.run("update report set status = 'warned' where report_id = %s", report_id)
     log(db, user, "Sent warning", f"{r['name']}, about {about}: {body.message}")
     notify(db, [r["user_id"]], "warning", f"Warning about {about}: {body.message}")
-    db.commit()
-    return {"emailed": mail.send(r["email"], r["name"], "Warning from BookMyTurf BD",
+    return {"emailed": mail.queue(db, r["email"], r["name"], "Warning from BookMyTurf BD",
                                  f"We received a report about {about}.\n\nMessage from our team:\n{body.message}\n\nPlease follow our community rules.")}
 
 

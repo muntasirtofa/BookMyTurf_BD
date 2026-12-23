@@ -19,6 +19,14 @@ python -m venv .venv
 .venv\Scripts\python backend/manage.py create-admin
 ```
 
+To turn on email, make a new Gmail app password at https://myaccount.google.com/apppasswords and run:
+
+```
+.venv\Scripts\python backend/manage.py email-setup
+```
+
+It logs in to Gmail, sends you a test email, and saves the login in `.env` only if both work.
+
 ## Run
 
 ```
@@ -43,6 +51,7 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 | `app/routers/` | One file per area: auth, account, turfs, bookings, players, events, tournaments, payments, community, owner, admin, analytics |
 | `app/domain.py` | Shared booking rules: free slots, slot prices, coupons, expiry, notifications |
 | `app/payments.py` | SSLCommerz and the demo checkout |
+| `app/mail.py` | Emails and their queue |
 | `app/security.py` | Passwords, sessions, roles and rate limits |
 | `manage.py` | Setup commands |
 
@@ -58,4 +67,7 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 - Splitting the cost only records who owes what. Friends pay the person who booked directly.
 - Owners can check a player in only on the day of the match.
 - Suspending an account ends its sessions and hides an owner's turfs. Bookings already made stay.
+- Emails are saved in a queue together with the change they are about, sent right after the reply, and tried up to five times. Reset codes are the exception: they are sent directly and never stored.
+- People can switch booking emails off on their account page. Booking codes, security notices and messages from admins are always sent. Addresses ending in `.example` or `.test` are never mailed.
+- Alerts, reminders and emails waiting for another try go out while anyone has the site open. `GET /api/tick` does the same for a scheduler.
 - Passwords are hashed with scrypt, session tokens are stored as hashes, and login, sign-up and reset attempts are limited.

@@ -157,11 +157,10 @@ def approve(booking_id: int, user: Owner, db: Database):
         db.run("update event set status = 'confirmed' where event_id = %s", b["event_id"])
         players = db.all("select user_id from event_participant where event_id = %s", b["event_id"])
         notify(db, [p["user_id"] for p in players if p["user_id"] != b["user_id"]], "event_confirmed",
-               f'"{b["event_name"]}" is confirmed for {at}. See you there!', f"/app/feed?event={b['event_id']}")
-    db.commit()
-    emailed = mail.send(b["customer_email"], b["customer_name"], f"Booking confirmed, code {code}",
+               f'"{b["event_name"]}" is confirmed for {at}. See you there!', f"/app/feed?event={b['event_id']}", email="Your game is confirmed")
+    emailed = mail.queue(db, b["customer_email"], b["customer_name"], f"Booking confirmed, code {code}",
                         f'Your booking for {b["turf_name"]} is confirmed.\n\nTime: {at}\nBooking code: {code}\n'
-                        f'Paid: {money(b["paid"])}\nTo pay at the venue: {money(rest)}\n\nShow this code when you pay the rest.')
+                        f'Paid: {money(b["paid"])}\nTo pay at the venue: {money(rest)}\n\nShow your match pass or this code at the venue.', "/app/bookings")
     return {"booking_code": code, "emailed": emailed}
 
 
@@ -174,12 +173,12 @@ def decline(booking_id: int, user: Owner, db: Database):
     db.run("update payment set status = 'refund_due' where booking_id = %s and status = 'completed'", booking_id)
     at = when(b["play_date"], b["start_time"])
     notify(db, [b["user_id"]], "booking_declined",
-           f'"{b["turf_name"]}" could not accept your booking on {at}. A refund of {money(b["paid"])} is due.', "/app/bookings", user["user_id"])
+           f'"{b["turf_name"]}" could not accept your booking on {at}. A refund of {money(b["paid"])} is due.', "/app/bookings", user["user_id"], email="Your booking was not accepted")
     if b["event_id"]:
         db.run("update event set status = 'cancelled' where event_id = %s", b["event_id"])
         players = db.all("select user_id from event_participant where event_id = %s", b["event_id"])
         notify(db, [p["user_id"] for p in players if p["user_id"] != b["user_id"]], "event_cancelled",
-               f'"{b["event_name"]}" was cancelled because the venue declined it.', "/app/feed")
+               f'"{b["event_name"]}" was cancelled because the venue declined it.', "/app/feed", email="Your game was cancelled")
     return {"ok": True}
 
 
@@ -193,6 +192,7 @@ def collect(booking_id: int, body: Collect, user: Owner, db: Database):
     db.run("""insert into payment (booking_id, amount, purpose, method, status, tran_id, completed_at)
               values (%s, %s, 'final', %s, 'completed', %s, now())""", booking_id, rest, body.method, "VENUE" + secrets.token_hex(12).upper())
     db.run("update booking set fully_paid = true where booking_id = %s", booking_id)
+    notify(db, [b["user_id"]], "payment", f'"{b["turf_name"]}" received {money(rest)} from you. Your booking on {when(b["play_date"], b["start_time"])} is fully paid.', "/app/bookings", user["user_id"])
     return {"collected": rest}
 
 
@@ -302,7 +302,7 @@ def refund(payment_id: int, body: Collect, user: Owner, db: Database):
         fail(409, "This payment has no refund waiting.")
     db.run("update payment set status = 'refunded', refunded_at = now(), refund_method = %s where payment_id = %s", body.method, payment_id)
     how = {"cash": "in cash", "bkash": "by bKash", "nagad": "by Nagad", "rocket": "by Rocket", "card": "to your card"}[body.method]
-    notify(db, [p["user_id"]], "refund", f'{money(p["amount"])} for "{p["place"]}" was refunded {how}. Tell the venue if you have not received it.', "/app/bookings", user["user_id"])
+    notify(db, [p["user_id"]], "refund", f'{money(p["amount"])} for "{p["place"]}" was refunded {how}. Tell the venue if you have not received it.', "/app/bookings", user["user_id"], email="Your refund was sent")
     return {"ok": True}
 
 
@@ -552,7 +552,7 @@ def edit_tournament(tournament_id: int, body: Tournament, user: Owner, db: Datab
            body.substitutes, body.prize_pool, body.entry_fee, body.advance_fee, body.description, body.image_url, tournament_id)
     if moved:
         notify(db, [t["user_id"] for t in teams], "tournament", f'"{body.name}" has moved to {when(body.play_date, body.start_time)}. Please check the details.',
-               f"/app/feed?tournament={tournament_id}", user["user_id"])
+               f"/app/feed?tournament={tournament_id}", user["user_id"], email="Your tournament has moved")
     return {"ok": True}
 
 
@@ -562,7 +562,7 @@ def cancel_tournament(db: DB, t: dict, reason: str) -> None:
               and reg_id in (select reg_id from tournament_registration where tournament_id = %s)""", t["tournament_id"])
     teams = db.all("""update tournament_registration set status = 'cancelled' where tournament_id = %s
                       and status in ('awaiting_payment', 'pending', 'confirmed') returning user_id""", t["tournament_id"])
-    notify(db, [r["user_id"] for r in teams], "tournament_cancelled", f'"{t["name"]}" was cancelled{reason}. A refund is due for anything you paid.', "/app/bookings")
+    notify(db, [r["user_id"] for r in teams], "tournament_cancelled", f'"{t["name"]}" was cancelled{reason}. A refund is due for anything you paid.', "/app/bookings", email="Your tournament was cancelled")
 
 
 @router.delete("/tournaments/{tournament_id}")
@@ -595,10 +595,9 @@ def approve_team(reg_id: int, user: Owner, db: Database):
     db.run("update tournament_registration set status = 'confirmed', reg_code = %s where reg_id = %s", code, reg_id)
     at = when(r["play_date"], r["start_time"])
     notify(db, [r["user_id"]], "tournament", f'Team "{r["team_name"]}" is in! "{r["name"]}" starts {at}. Your code is {code}.', "/app/bookings", user["user_id"])
-    db.commit()
-    emailed = mail.send(r["captain_email"], r["captain_name"], f"Team confirmed, code {code}",
+    emailed = mail.queue(db, r["captain_email"], r["captain_name"], f"Team confirmed, code {code}",
                         f'Your team "{r["team_name"]}" is registered for {r["name"]} at {r["turf_name"]}.\n\nTime: {at}\nCode: {code}\n'
-                        f'Paid: {money(r["paid"])}\nTo pay on the day: {money(max(r["entry_fee"] - r["paid"], 0))}')
+                        f'Paid: {money(r["paid"])}\nTo pay on the day: {money(max(r["entry_fee"] - r["paid"], 0))}', "/app/bookings")
     return {"reg_code": code, "emailed": emailed}
 
 
@@ -608,7 +607,7 @@ def decline_team(reg_id: int, user: Owner, db: Database):
     db.run("update tournament_registration set status = 'cancelled' where reg_id = %s", reg_id)
     db.run("update payment set status = 'refund_due' where reg_id = %s and status = 'completed'", reg_id)
     refund = f' A refund of {money(r["paid"])} is due.' if r["paid"] else ""
-    notify(db, [r["user_id"]], "tournament", f'Team "{r["team_name"]}" was not accepted for "{r["name"]}".{refund}', "/app/bookings", user["user_id"])
+    notify(db, [r["user_id"]], "tournament", f'Team "{r["team_name"]}" was not accepted for "{r["name"]}".{refund}', "/app/bookings", user["user_id"], email="Your team was not accepted")
     return {"ok": True}
 
 
