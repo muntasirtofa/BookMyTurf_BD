@@ -27,7 +27,7 @@ function Card({ c }) {
         <svg viewBox="0 0 300 200" className="absolute -right-16 bottom-0 w-[130%] opacity-25" fill="none" stroke="#fff" strokeWidth="2.5" aria-hidden="true"><path d="M0 100h300" /><circle cx="190" cy="100" r="56" /><circle cx="190" cy="100" r="3" fill="#fff" /></svg>
         <motion.div aria-hidden="true" style={{ background: shine }} className="absolute inset-0" />
         <div className="relative">
-          <div className="flex items-start justify-between"><p className="display text-[8.5rem] leading-[0.75] text-amber"><span className="sr-only">Level </span>{c.level_number}</p><Mark className="size-10" /></div>
+          <div className="flex items-start justify-between"><p className="display text-[8.5rem] leading-[0.75] text-gold"><span className="sr-only">Level </span>{c.level_number}</p><Mark className="size-10" /></div>
           <p className="title mt-5 text-3xl">{c.level}</p><h2 className="display mt-1 text-5xl wrap-anywhere">{c.name}</h2>
           <p className="mt-2">{c.sport ? `${SPORTS[c.sport]}, ` : ''}{c.home_turf ? `home ground ${c.home_turf}` : `here since ${stamp(c.since, { month: 'long', year: 'numeric' })}`}</p>
           <dl className="mt-6 grid grid-cols-3 gap-y-4 border-t-2 border-white/70 pt-5">{facts.map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[0.95rem]">{k}</dt><dd className="num text-4xl">{v}</dd></div>)}</dl>
@@ -42,7 +42,7 @@ function Badge({ b, i }) {
   return (
     <motion.li initial={{ opacity: 0, scale: 0.8 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.04, duration: 0.5, ease: [0.2, 0.9, 0.25, 1] }} className="flex items-center gap-4 border-b border-line py-4">
       <span aria-hidden="true" className="grid size-16 flex-none place-items-center rounded-full" style={{ background: got ? 'var(--color-amber)' : `conic-gradient(var(--color-lit) ${(b.have / b.need) * 360}deg, var(--color-night-3) 0)` }}>
-        <span className={`num grid size-13 place-items-center rounded-full text-lg ${got ? 'border-2 border-night/40 text-night' : 'bg-night'}`}>{got ? <Check className="size-6" strokeWidth={3} /> : `${b.have}/${b.need}`}</span></span>
+        <span className={`num grid size-13 place-items-center rounded-full text-lg ${got ? 'border-2 border-ink/40 text-ink' : 'bg-night'}`}>{got ? <Check className="size-6" strokeWidth={3} /> : `${b.have}/${b.need}`}</span></span>
       <div><h3 className="text-lg font-semibold">{b.name}{got && <span className="sr-only">, earned</span>}</h3><p className="text-mist">{b.how}{!got && <span className="sr-only">, {b.have} of {b.need} so far</span>}</p></div>
     </motion.li>
   );
@@ -50,7 +50,7 @@ function Badge({ b, i }) {
 
 function Table() {
   const { data, error, refetch } = useQuery({ queryKey: ['players', 'table'], queryFn: () => api('/players/me/table') });
-  const row = (r) => <li key={r.user_id} className={`grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 border-b border-line py-3 ${r.me ? 'font-semibold text-amber' : ''}`}><span className="num text-2xl">{r.place}</span><span className="min-w-0 truncate">{r.me ? 'You' : r.name}</span><span>{plural(r.matches, 'match', 'matches')}</span></li>;
+  const row = (r) => <li key={r.user_id} className={`grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 border-b border-line py-3 ${r.me ? 'font-semibold text-gold' : ''}`}><span className="num text-2xl">{r.place}</span><span className="min-w-0 truncate">{r.me ? 'You' : r.name}</span><span>{plural(r.matches, 'match', 'matches')}</span></li>;
   return (
     <section><h2 className="title text-3xl">Most active this month</h2>
       {error ? <Problem error={error} retry={refetch} /> : !data ? <div className="skeleton mt-4 h-64" /> : !data.top.length ? <p className="mt-3 text-mist">No one has played yet this month. Be the first on the list.</p>
@@ -72,7 +72,7 @@ export default function PlayerCard() {
           <section><h2 className="title text-3xl">{next ? `${next.points - c.points} points to ${next.name}` : 'You reached the top level'}</h2>
             <div className="mt-4 h-4 overflow-hidden rounded-full bg-night-3" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={next ? Math.round(((c.points - c.level_from) / (next.points - c.level_from)) * 100) : 100}><motion.div className="h-full rounded-full bg-amber" initial={{ width: 0 }} animate={{ width: `${next ? ((c.points - c.level_from) / (next.points - c.level_from)) * 100 : 100}%` }} transition={{ duration: 1.2, delay: 0.4, ease: [0.2, 0.9, 0.25, 1] }} /></div>
             <p className="mt-3 text-mist">A match gives 10 points, filling your own game 15, a tournament 20 and a turf review 5.</p></section>
-          <section className="flex items-center gap-5"><Flame className={`size-14 flex-none ${c.streak ? 'fill-amber text-amber' : 'text-line'}`} aria-hidden="true" /><div><h2 className="title text-3xl">{c.streak ? `${plural(c.streak, 'week')} in a row` : 'No streak right now'}</h2><p className="text-mist">{c.best_streak > c.streak ? `Your best is ${plural(c.best_streak, 'week')}. ` : ''}{c.streak ? 'Play at least once a week to keep it going.' : 'Play this week to start one.'}</p>{!c.streak && <Link className="link mt-1 inline-block py-1" to="/turfs">Find a turf</Link>}</div></section>
+          <section className="flex items-center gap-5"><Flame className={`size-14 flex-none ${c.streak ? 'fill-amber text-gold' : 'text-line'}`} aria-hidden="true" /><div><h2 className="title text-3xl">{c.streak ? `${plural(c.streak, 'week')} in a row` : 'No streak right now'}</h2><p className="text-mist">{c.best_streak > c.streak ? `Your best is ${plural(c.best_streak, 'week')}. ` : ''}{c.streak ? 'Play at least once a week to keep it going.' : 'Play this week to start one.'}</p>{!c.streak && <Link className="link mt-1 inline-block py-1" to="/turfs">Find a turf</Link>}</div></section>
         </div>
       </div>
       <section className="mt-16"><h2 className="title text-3xl">Badges, {got} of {c.badges.length}</h2><ul className="mt-3 grid gap-x-10 md:grid-cols-2">{c.badges.map((b, i) => <Badge key={b.name} b={b} i={i} />)}</ul></section>

@@ -30,7 +30,7 @@ function Watching() {
   const drop = useMutation({ mutationFn: (a) => api(`/players/me/alerts/${a.slot_id}?day=${a.play_date}`, { method: 'DELETE' }), onSettled: () => qc.invalidateQueries({ queryKey: ['alerts'] }) });
   if (!data?.length) return null;
   return (
-    <section className="mt-6"><h2 className="title flex items-center gap-2 text-2xl"><BellRing className="size-5 text-amber" aria-hidden="true" />Waiting for a free slot</h2>
+    <section className="mt-6"><h2 className="title flex items-center gap-2 text-2xl"><BellRing className="size-5 text-gold" aria-hidden="true" />Waiting for a free slot</h2>
       <ul className="mt-2 border-t border-line">{data.map((a) => <li key={`${a.slot_id}${a.play_date}`} className="flex items-center justify-between gap-4 border-b border-line py-2"><Link className="link min-w-0 py-2 wrap-anywhere" to={`/turfs/${a.turf_id}?day=${a.play_date}`}>{a.turf_name}, {day(a.play_date)} at {hour(a.start_time)}</Link><button className="grid size-11 flex-none place-items-center rounded-full hover:bg-night-3" aria-label={`Stop waiting for ${a.turf_name}, ${day(a.play_date)} at ${hour(a.start_time)}`} onClick={() => drop.mutate(a)}><X className="size-5" /></button></li>)}</ul></section>
   );
 }

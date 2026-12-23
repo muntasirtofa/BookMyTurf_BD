@@ -14,7 +14,7 @@ export function useBadges() {
   return useQuery({ queryKey: ['badges', user?.user_id], queryFn: () => api('/me/badges'), enabled: !!user, refetchInterval: 20_000, refetchOnWindowFocus: 'always' }).data ?? { notifications: 0, chats: 0, waiting: true };
 }
 
-export const Count = ({ n, className = '' }) => (n > 0 ? <span className={`num grid h-5.5 min-w-5.5 place-items-center rounded-full bg-amber px-1.5 pt-0.5 text-sm text-night ${className}`}>{n > 99 ? '99+' : n}</span> : null);
+export const Count = ({ n, className = '' }) => (n > 0 ? <span className={`num grid h-5.5 min-w-5.5 place-items-center rounded-full bg-amber px-1.5 pt-0.5 text-sm text-ink ${className}`}>{n > 99 ? '99+' : n}</span> : null);
 
 function List({ close }) {
   const qc = useQueryClient(), navigate = useNavigate();
@@ -73,7 +73,7 @@ export function Bell() {
   return (
     <>
       <Toast key={user.user_id} count={waiting ? undefined : notifications} show={show} />
-      <button className="relative grid size-12 place-items-center rounded-full hover:bg-white/10" onClick={() => setOpen(true)} aria-label={notifications ? `Notifications, ${notifications} unread` : 'Notifications'}><Icon className="size-5.5" /><Count n={notifications} className="absolute top-0.5 right-0" /></button>
+      <button className="relative grid size-12 max-[359px]:size-10 place-items-center rounded-full hover:bg-chalk/10" onClick={() => setOpen(true)} aria-label={notifications ? `Notifications, ${notifications} unread` : 'Notifications'}><Icon className="size-5.5" /><Count n={notifications} className="absolute top-0.5 right-0" /></button>
       <Dialog side open={open} onClose={() => setOpen(false)} title="Notifications"><List close={() => setOpen(false)} /></Dialog>
     </>
   );

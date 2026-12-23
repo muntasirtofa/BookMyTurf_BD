@@ -51,13 +51,14 @@ const PITCH_GLSL = /* glsl */ `
   vec3 turf(vec2 p) {
     float s = smoothstep(-0.04, 0.04, sin(p.x * 3.14159 / 2.5));
     vec3 c = mix(vec3(0.006, 0.050, 0.016), vec3(0.018, 0.096, 0.028), s);
+    c = mix(c, mix(vec3(0.045, 0.185, 0.040), vec3(0.085, 0.275, 0.062), s), uDay);
     return c * (0.78 + 0.4 * noise(p * 1.7));
   }
   float lamps(vec2 p) {     // pools of light from the four masts
     vec2 q = abs(p) - vec2(13.0, 7.0);
-    return 0.34 + 1.25 * exp(-dot(q, q) / 62.0);
+    return mix(0.34 + 1.25 * exp(-dot(q, q) / 62.0), 1.05, uDay);
   }
-  // A footballer's four shadows
+  // A footballer's four shadows, or one from the sun
   float shadow(vec2 p, vec3 ball) {
     float s = 0.0; float lift = max(ball.y - ${R.toFixed(2)}, 0.0);
     for (int i = 0; i < 4; i++) {
@@ -65,16 +66,16 @@ const PITCH_GLSL = /* glsl */ `
       vec2 dir = normalize(ball.xz - mast); vec2 d = p - ball.xz - dir * lift * 1.6;
       float along = dot(d, dir), across = dot(d, vec2(-dir.y, dir.x));
       float l = smoothstep(-0.08, 0.04, along) * (1.0 - smoothstep(0.1, 1.0, along));
-      s += l * (1.0 - smoothstep(0.08, 0.17 + along * 0.05, abs(across))) * 0.33;
+      s += l * (1.0 - smoothstep(0.08, 0.17 + along * 0.05, abs(across))) * mix(0.33, i == 0 ? 0.62 : 0.0, uDay);
     }
     vec2 c = p - ball.xz; s += 0.6 * exp(-dot(c, c) / 0.02) * exp(-lift * 6.0);
     return clamp(s, 0.0, 0.85);
   }
 `;
 const FOG_GLSL = /* glsl */ `
-  const vec3 HAZE = vec3(0.018, 0.045, 0.034);
-  vec3 haze(vec3 c, float d) { return mix(HAZE, c, exp(-d * d * 0.00034)); }
+  vec3 haze(vec3 c, float d) { return mix(mix(vec3(0.018, 0.045, 0.034), vec3(0.60, 0.72, 0.74), uDay), c, exp(-d * d * 0.00034)); }
 `;
+const DAY = 'uniform float uDay;';   // 0 at night, 1 by day
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
 // The 32 panels of a football: 12 pentagons and 20 hexagons.
@@ -122,7 +123,7 @@ function glowTexture() {
   return t;
 }
 
-export function createPitch(canvas, { still = false, onFail } = {}) {
+export function createPitch(canvas, { still = false, day = false, paused = () => false, onFail } = {}) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -133,22 +134,23 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
   const camera = new PerspectiveCamera(42, 1, 0.05, 260);
   const u = {
     uTime: { value: 0 }, uBall: { value: STOPS[0].clone() }, uCentre: { value: new Vector2() }, uPass: { value: new Vector3() },
-    uFade: { value: 1 }, uBulge: { value: 0 },
+    uDay: { value: 0 }, uFade: { value: 1 }, uBulge: { value: 0 },
   };
   const shader = (vertexShader, fragmentShader, extra) => new ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, ...extra });
 
   // Sky, brighter near the horizon where the city is
   scene.add(new Mesh(new SphereGeometry(200, 32, 20), shader(
     'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    `varying vec3 vP; void main(){ float h = max(vP.y, 0.0);
+    `${DAY} varying vec3 vP; void main(){ float h = max(vP.y, 0.0);
       vec3 c = mix(vec3(0.030,0.066,0.050), vec3(0.0022,0.0065,0.0065), pow(h, 0.42));
       c += vec3(0.075,0.046,0.012) * exp(-h * 15.0) * (0.55 + 0.45 * sin(atan(vP.z, vP.x) * 2.0 + 1.0));
+      c = mix(c, mix(vec3(0.72, 0.84, 0.88), vec3(0.16, 0.40, 0.74), pow(h, 0.55)), uDay);
       gl_FragColor = vec4(c, 1.0); ${OUT} }`, { side: BackSide, depthWrite: false })));
 
   // Ground, markings, shadows and the dashed pass lines
   const ground = new Mesh(new PlaneGeometry(150, 150).rotateX(-Math.PI / 2), shader(
     'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    `varying vec3 vW; uniform vec3 uBall, uPass; uniform float uTime; ${PITCH_GLSL} ${FOG_GLSL}
+    `${DAY} varying vec3 vW; uniform vec3 uBall, uPass; uniform float uTime; ${PITCH_GLSL} ${FOG_GLSL}
      float pass(vec2 p, vec2 a, vec2 b, float t, float aa) {
        vec2 ab = b - a; float L = length(ab); vec2 d = ab / L; float s = dot(p - a, d), o = abs(dot(p - a, vec2(-d.y, d.x)));
        float dash = smoothstep(0.0, 0.08, 0.5 - abs(fract(s / 0.7) - 0.5) - 0.18);
@@ -163,7 +165,7 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
        float on = step(q.x, H.x + 7.5) * step(q.y, H.y + 1.6);
        vec3 field = turf(p) * (0.85 + 0.3 * hash(floor(p * 60.0)));
        field = mix(field, vec3(0.72, 0.80, 0.74), marks(p, aa) * 0.92);
-       c = mix(vec3(0.020, 0.026, 0.024) * (0.6 + 0.8 * noise(p * 0.8)), field, on) * lamps(p) * (1.0 - shadow(p, uBall));
+       c = mix(mix(vec3(0.020, 0.026, 0.024), vec3(0.34, 0.37, 0.35), uDay) * (0.6 + 0.8 * noise(p * 0.8)), field, on) * lamps(p) * (1.0 - shadow(p, uBall));
        vec2 A = vec2(${STOPS[0].x}, ${STOPS[0].z}), B = vec2(${STOPS[1].x}, ${STOPS[1].z}), C = vec2(${STOPS[2].x}, ${STOPS[2].z}), D = vec2(${STOPS[3].x}, ${STOPS[3].z});
        float g = pass(p, A, B, uPass.x, aa) + pass(p, B, C, uPass.y, aa) + pass(p, C, D, uPass.z, aa);
        g += ring(p, B, uPass.x, aa) + ring(p, C, uPass.y, aa);
@@ -181,7 +183,7 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
   for (let i = 0; i < COUNT; i++) root.set([Math.random() * PATCH, Math.random() * PATCH, Math.random() * Math.PI * 2, Math.random()], i * 4);
   blade.setAttribute('aRoot', new InstancedBufferAttribute(root, 4));
   const grass = new Mesh(blade, shader(
-    `attribute vec4 aRoot; varying vec3 vC; varying float vD; uniform vec3 uBall; uniform vec2 uCentre; uniform float uTime, uFade; ${PITCH_GLSL}
+    `${DAY} attribute vec4 aRoot; varying vec3 vC; varying float vD; uniform vec3 uBall; uniform vec2 uCentre; uniform float uTime, uFade; ${PITCH_GLSL}
      void main(){
        float S = ${PATCH.toFixed(1)}; vec2 p = mod(aRoot.xy - uCentre + S * 0.5, S) - S * 0.5 + uCentre;
        vec2 e = abs(p - uCentre) / (S * 0.5); float edge = 1.0 - smoothstep(0.72, 1.0, max(e.x, e.y));
@@ -194,18 +196,19 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
        lean += off / max(near, 0.01) * push * 2.4; h *= 1.0 - push * 0.55;
        vec3 w = vec3(p.x, 0.0, p.y); w.xz += side * position.x * 0.0052 * edge + lean * h * t * t; w.y = h * t;
        float white = marks(p, 0.012);
-       vec3 c = turf(p) * mix(0.35, 2.3, t) * (0.8 + 0.5 * aRoot.w);
+       vec3 c = turf(p) * mix(mix(0.35, 2.3, t), mix(0.5, 1.7, t), uDay) * (0.8 + 0.5 * aRoot.w);
        c = mix(c, vec3(0.78, 0.86, 0.80) * mix(0.35, 1.05, t), white);
        vC = c * lamps(p) * (1.0 - shadow(p, uBall)); vec4 v = viewMatrix * vec4(w, 1.0); vD = length(v.xyz); gl_Position = projectionMatrix * v;
      }`,
-    `varying vec3 vC; varying float vD; ${FOG_GLSL} void main(){ gl_FragColor = vec4(haze(vC, vD), 1.0); ${OUT} }`, { side: DoubleSide }));
+    `${DAY} varying vec3 vC; varying float vD; ${FOG_GLSL} void main(){ gl_FragColor = vec4(haze(vC, vD), 1.0); ${OUT} }`, { side: DoubleSide }));
   grass.frustumCulled = false;
   scene.add(grass);
 
   // Ball
   const [map, bumpMap] = ballTextures();
   const ball = new Mesh(new SphereGeometry(R, 56, 40), new MeshStandardMaterial({ map, bumpMap, bumpScale: 1.6, roughness: 0.42 }));
-  scene.add(ball, new HemisphereLight(0x9fc6b4, 0x1f6a35, 0.75));
+  const ambient = new HemisphereLight(0x9fc6b4, 0x1f6a35, 0.75), night = [];
+  scene.add(ball, ambient);
   const glow = new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9 });
   const steel = new MeshBasicMaterial({ color: 0x1b2622 }), lamp = new MeshBasicMaterial({ color: new Color(6, 5.6, 4.8) });
   const beam = shader(
@@ -223,6 +226,7 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
     const halo = new Sprite(glow); halo.scale.setScalar(9.5); halo.position.y = 11.4;
     const cone = new Mesh(coneGeo, beam); cone.position.y = 11.3;
     cone.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), new Vector3(-sx * 9, -11, -sz * 8).normalize());
+    night.push(halo, cone);
     mast.add(pole, head, halo, cone);
     mast.position.set(sx * 21.5, 0, sz * 14);
     scene.add(mast);
@@ -274,14 +278,17 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
   // Dhaka around the roof
   const N = 190, city = new InstancedMesh(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), shader(
     `varying vec3 vW, vN; varying float vId; void main(){ vec4 w = instanceMatrix * vec4(position,1.0); vW = w.xyz; vN = normal; vId = float(gl_InstanceID); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    `varying vec3 vW, vN; varying float vId; ${PITCH_GLSL} ${FOG_GLSL}
+    `${DAY} varying vec3 vW, vN; varying float vId; ${PITCH_GLSL} ${FOG_GLSL}
      void main(){ float along = abs(vN.x) > 0.5 ? vW.z : vW.x; vec2 g = vec2(along / 1.5, vW.y / 2.5); vec2 i = floor(g), f = fract(g);
        float id = floor(vId + 0.5); float r = hash(i + id * 3.17); float busy = 0.14 + 0.26 * hash(vec2(id, 7.0));
        float pane = smoothstep(0.16, 0.24, f.x) * smoothstep(0.84, 0.76, f.x) * smoothstep(0.24, 0.32, f.y) * smoothstep(0.82, 0.74, f.y);
        vec3 warm = mix(vec3(1.0, 0.50, 0.16), vec3(0.75, 0.95, 0.86), step(0.72, hash(i.yx + id)));
        vec3 c = vec3(0.010, 0.017, 0.015) * (0.7 + 0.8 * hash(vec2(id, 1.0)));
        if (abs(vN.y) < 0.5) c += warm * pane * step(1.0 - busy, r) * (0.05 + 0.34 * fract(r * 31.0));
-       float d = distance(cameraPosition, vW); gl_FragColor = vec4(mix(vec3(0.020, 0.044, 0.033), c, exp(-d * 0.0085)), 1.0); ${OUT} }`), N);
+       vec3 wall = mix(vec3(0.46, 0.50, 0.49), vec3(0.62, 0.55, 0.47), hash(vec2(id, 4.0))) * (0.7 + 0.4 * hash(vec2(id, 1.0))) * (abs(vN.x) > 0.5 ? 0.78 : 1.0);
+       if (abs(vN.y) < 0.5) wall = mix(wall, vec3(0.16, 0.24, 0.29), pane * 0.8);
+       c = mix(c, wall, uDay);
+       float d = distance(cameraPosition, vW); gl_FragColor = vec4(mix(mix(vec3(0.020, 0.044, 0.033), vec3(0.66, 0.78, 0.81), uDay), c, exp(-d * mix(0.0085, 0.011, uDay))), 1.0); ${OUT} }`), N);
   const m = new Matrix4(), q = new Quaternion();
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < N; i++) {
@@ -341,14 +348,26 @@ export function createPitch(canvas, { still = false, onFail } = {}) {
   }
   function loop(now) {
     frame = requestAnimationFrame(loop);
+    if (paused()) { last = now; return; }   // the liquid is spreading and needs the graphics card
     const before = last, dt = Math.min((now - last) / 1000, 0.1); last = now;
     // Slower computers get fewer pixels rather than a slideshow
     slow = dt > 0.03 && now - before < 250 ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 40 && ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.75); slow = 0; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); }
     u.uTime.value += dt; draw(dt);
   }
+  function setDay(on) {
+    if (u.uDay.value === Number(on)) return;
+    u.uDay.value = Number(on);
+    for (const o of night) o.visible = !on;
+    lamp.color.set(on ? 0x8c9692 : 0xffffff); if (!on) lamp.color.setRGB(6, 5.6, 4.8);
+    steel.color.set(on ? 0x56625d : 0x1b2622); ambient.intensity = on ? 1.9 : 0.75;
+    renderer.toneMappingExposure = on ? 1.1 : 1.25;
+    if (w) draw(0);
+  }
+  setDay(day);
   resize();
   return {
+    setDay,
     setProgress(v) { target = clamp(v); if (!frame && !still) draw(1); },
     setPointer(x, y) { pointer.set(x, y); },
     resize,

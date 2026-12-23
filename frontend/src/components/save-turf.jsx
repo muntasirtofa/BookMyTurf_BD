@@ -19,8 +19,8 @@ export function SaveTurf({ turf, className = '' }) {
   });
   if (user?.role !== 'player') return null;
   return (
-    <button type="button" aria-pressed={on} aria-label={`Save ${turf.name}`} disabled={!data} onClick={() => flip.mutate()} className={`grid size-12 place-items-center rounded-full bg-night/80 text-white transition-transform active:scale-85 ${className}`}>
-      <Heart className={`size-5.5 transition-colors ${on ? 'fill-amber text-amber' : ''}`} aria-hidden="true" />
+    <button type="button" aria-pressed={on} aria-label={`Save ${turf.name}`} disabled={!data} onClick={() => flip.mutate()} className={`grid size-12 place-items-center rounded-full bg-night/80 text-chalk transition-transform active:scale-85 ${className}`}>
+      <Heart className={`size-5.5 transition-colors ${on ? 'fill-amber text-gold' : ''}`} aria-hidden="true" />
     </button>
   );
 }

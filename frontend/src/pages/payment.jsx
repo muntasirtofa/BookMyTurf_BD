@@ -30,7 +30,7 @@ function Countdown({ until, onEnd }) {
   const [left, setLeft] = useState(() => Math.max(0, Math.round((new Date(until) - Date.now()) / 1000)));
   useEffect(() => { const t = setInterval(() => setLeft(Math.max(0, Math.round((new Date(until) - Date.now()) / 1000))), 1000); return () => clearInterval(t); }, [until]);
   useEffect(() => { if (left === 0) onEnd?.(); }, [left === 0]);
-  return left > 0 ? <p>Your slot is held for <span className="num text-2xl text-amber">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p> : <p className="text-bad">The hold has ended. If someone else takes the slot first, your payment is refunded.</p>;
+  return left > 0 ? <p>Your slot is held for <span className="num text-2xl text-gold">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></p> : <p className="text-bad">The hold has ended. If someone else takes the slot first, your payment is refunded.</p>;
 }
 
 export function Checkout() {
@@ -41,7 +41,7 @@ export function Checkout() {
   const act = useMutation({ mutationFn: (outcome) => post(`/payments/${tran}/demo`, { outcome }), onSuccess: (p) => { qc.setQueryData(['payment', tran], p); for (const k of ['slots', 'events', 'tournaments', 'bookings', 'teams']) qc.invalidateQueries({ queryKey: [k] }); navigate(`/payment/${tran}`, { replace: true }); } });
   return <Gate query={query} back={`/checkout/${tran}`}>{(p) => p.status !== 'initiated' ? <Navigate to={`/payment/${tran}`} replace /> : (
     <div className="wrap max-w-2xl! pt-28 pb-20"><h1 className="display text-[clamp(3rem,8vw,5rem)]">Pay the advance</h1>
-      <p className="mt-4 mb-6 rounded-xl bg-amber px-4 py-3 font-medium text-night">This is a demo checkout. No real money moves, so please do not enter card details anywhere.</p>
+      <p className="mt-4 mb-6 rounded-xl bg-amber px-4 py-3 font-medium text-ink">This is a demo checkout. No real money moves, so please do not enter card details anywhere.</p>
       {p.hold_expires_at && p.kind !== 'event' && <div className="mb-5"><Countdown until={p.hold_expires_at} /></div>}
       <Ticket p={p}><div className="mt-6 grid gap-3 sm:grid-cols-2"><button className="btn bg-turf text-white hover:not-disabled:bg-turf-dark" disabled={act.isPending} onClick={() => act.mutate('success')}>{act.isPending ? 'One moment' : `Pay ${taka(p.amount)} (demo)`}</button><button className="btn btn-line" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel payment</button></div></Ticket>
       <div className="mt-4"><Problem error={act.error} /></div></div>)}</Gate>;

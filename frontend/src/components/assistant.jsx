@@ -48,10 +48,10 @@ export default function Assistant() {
     <div className="fixed right-4 bottom-4 z-30 sm:right-6 sm:bottom-6">
       {open && (
         <section aria-label="Help" data-lenis-prevent onKeyDown={(e) => e.key === 'Escape' && close()} className="mb-3 flex h-[min(480px,70dvh)] w-[min(360px,calc(100vw-2rem))] animate-[rise_.4s_var(--ease-kick)] flex-col overflow-hidden rounded-2xl border border-line bg-night-2">
-          <div className="flex items-center justify-between bg-turf-dark py-2 pr-2 pl-5"><h2 className="title pt-1 text-xl">Ask BookMyTurf</h2><button className="grid size-11 place-items-center rounded-full hover:bg-black/20" onClick={close} aria-label="Close help"><X className="size-5" /></button></div>
+          <div className="flex items-center justify-between bg-turf-dark text-white py-2 pr-2 pl-5"><h2 className="title pt-1 text-xl">Ask BookMyTurf</h2><button className="grid size-11 place-items-center rounded-full hover:bg-black/20" onClick={close} aria-label="Close help"><X className="size-5" /></button></div>
           <div className="flex-1 space-y-3 overflow-y-auto p-4 text-[0.97rem] leading-snug" aria-live="polite">
             {log.map((m, i) => (
-              <div key={i} className={`max-w-[88%] rounded-2xl px-4 py-2.5 ${m.me ? 'ml-auto bg-turf text-white' : 'bg-night-3'}`}>{m.text}{m.to && <Link to={m.to} className="link mt-1 block w-fit py-1 font-semibold text-amber">{m.label}</Link>}</div>
+              <div key={i} className={`max-w-[88%] rounded-2xl px-4 py-2.5 ${m.me ? 'ml-auto bg-turf text-white' : 'bg-night-3'}`}>{m.text}{m.to && <Link to={m.to} className="link mt-1 block w-fit py-1 font-semibold text-gold">{m.label}</Link>}</div>
             ))}
             {log.length === 1 && <div className="flex flex-wrap gap-2">{['How do I book?', 'How does payment work?', 'Can I cancel?'].map((q) => <button key={q} className="chip" onClick={() => ask(q)}>{q}</button>)}</div>}
             <div ref={end} />

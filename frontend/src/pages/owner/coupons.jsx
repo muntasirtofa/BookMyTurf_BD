@@ -37,7 +37,7 @@ export default function Coupons() {
     <li key={c.discount_id} className={`grid gap-x-6 gap-y-3 border-b border-line py-6 sm:grid-cols-[7rem_1fr_auto] sm:items-center ${over(c) ? 'text-mist' : ''}`}>
       <p className="display text-5xl">{Number(c.percentage)}%</p>
       <div className="min-w-0 wrap-anywhere"><h3 className="num text-2xl tracking-wide">{c.code}</h3><p className="text-mist">{where(c)}</p><p>{c.current_uses} of {c.max_uses} used, {c.expired ? 'ended' : 'ends'} {day(c.expires_on, full)}</p></div>
-      <div className="flex gap-2"><button className="btn btn-line btn-small" aria-label={`Edit ${c.code}`} onClick={() => setEdit(c)}>Edit</button><button className="btn btn-small text-mist hover:text-white" aria-label={`Delete ${c.code}`} onClick={() => setGone(c)}>Delete</button></div>
+      <div className="flex gap-2"><button className="btn btn-line btn-small" aria-label={`Edit ${c.code}`} onClick={() => setEdit(c)}>Edit</button><button className="btn btn-small text-mist hover:text-chalk" aria-label={`Delete ${c.code}`} onClick={() => setGone(c)}>Delete</button></div>
     </li>);
   const live = data?.filter((c) => !over(c)), old = data?.filter(over);
   return (

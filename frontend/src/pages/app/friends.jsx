@@ -12,7 +12,7 @@ function Person({ p, info, children }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-4">
       <Avatar id={p.user_id} name={p.name} />
-      <div className="min-w-40 flex-1"><p className="text-lg font-semibold wrap-anywhere">{p.name}</p><p className="flex items-center gap-1.5 text-mist">{info ?? (p.rating > 0 ? <><Star className="size-4 fill-amber text-amber" aria-hidden="true" />{Number(p.rating).toFixed(1)} from other players</> : 'Not rated yet')}</p></div>
+      <div className="min-w-40 flex-1"><p className="text-lg font-semibold wrap-anywhere">{p.name}</p><p className="flex items-center gap-1.5 text-mist">{info ?? (p.rating > 0 ? <><Star className="size-4 fill-amber text-gold" aria-hidden="true" />{Number(p.rating).toFixed(1)} from other players</> : 'Not rated yet')}</p></div>
       <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{children}</div>
     </li>
   );
@@ -23,7 +23,7 @@ function InviteButton({ p }) {
   return <button className="btn btn-line btn-small" title={send.error?.message} disabled={send.isPending || send.isSuccess} onClick={() => send.mutate()}>{send.isSuccess ? 'Invited' : send.isError ? 'Could not invite' : 'Invite to play'}</button>;
 }
 
-const IconButton = ({ label, icon: Icon, onClick }) => <button className="grid size-11 place-items-center rounded-full text-mist transition-colors hover:bg-night-3 hover:text-white" aria-label={label} title={label} onClick={onClick}><Icon className="size-5" /></button>;
+const IconButton = ({ label, icon: Icon, onClick }) => <button className="grid size-11 place-items-center rounded-full text-mist transition-colors hover:bg-night-3 hover:text-chalk" aria-label={label} title={label} onClick={onClick}><Icon className="size-5" /></button>;
 
 function useFriendAction() {
   const qc = useQueryClient();

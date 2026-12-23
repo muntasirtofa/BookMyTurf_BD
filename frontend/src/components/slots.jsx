@@ -16,10 +16,10 @@ export function SlotGrid({ slots, value, onPick, onWatch, watched }) {
           return (
             <button type="button" key={s.slot_id} disabled={!free && !watch} aria-pressed={free ? value === s.slot_id : watch ? on : undefined} onClick={() => (free ? onPick(s.slot_id) : onWatch(s, !on))}
               aria-label={`${hour(s.start_time)} to ${hour(s.end_time)}${free ? (s.tag ? `, ${taka(s.price)}, ${TAGS[s.tag]}` : '') : `, ${TAKEN[s.status]}${watch ? ', tell me if it opens up' : ''}`}`}
-              className={`grid min-h-13 place-content-center justify-items-center rounded-xl border-[1.5px] text-center leading-tight transition-colors ${free ? 'border-turf bg-turf/20 font-semibold hover:bg-turf/50 aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-night'
-                : `border-transparent bg-night-3/50 text-[#8ba094] ${watch ? 'hover:border-line hover:text-chalk aria-pressed:border-amber aria-pressed:text-chalk' : ''}`}`}>
+              className={`grid min-h-13 place-content-center justify-items-center rounded-xl border-[1.5px] text-center leading-tight transition-colors ${free ? 'border-turf bg-turf/20 font-semibold hover:bg-turf/50 aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-ink'
+                : `border-transparent bg-night-3/50 text-dim ${watch ? 'hover:border-line hover:text-chalk aria-pressed:border-amber aria-pressed:text-chalk' : ''}`}`}>
               {hour(s.start_time)}{free ? s.tag && <span className="text-[0.85rem] font-medium">{taka(s.price)}{s.tag === 'deal' && <> <s className="opacity-70">{taka(s.usual_price)}</s></>}</span>
-                : <span className="flex items-center gap-1 text-[0.82rem]">{watch && <Icon className={`size-3.5 ${on ? 'fill-amber text-amber' : ''}`} aria-hidden="true" />}{on ? 'Watching' : TAKEN[s.status]}</span>}
+                : <span className="flex items-center gap-1 text-[0.82rem]">{watch && <Icon className={`size-3.5 ${on ? 'fill-amber text-gold' : ''}`} aria-hidden="true" />}{on ? 'Watching' : TAKEN[s.status]}</span>}
             </button>);
         })}</div>
       </fieldset>

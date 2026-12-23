@@ -20,21 +20,65 @@
   --color-lit: #46c46f;
   --color-amber: #f5a623;
   --color-bad: #ff8d7a;
+  --color-gold: #f5a623;   /* amber as text */
+  --color-ink: #07100b;    /* text on amber, in both modes */
+  --color-edge: #4b7560;   /* a line under the pointer */
+  --color-dim: #8ba094;
   --font-sans: 'Taka', 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-display: 'Taka', 'Anek Bangla Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
   --ease-kick: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
+
+/* The names describe the dark mode: in light mode "night" is the pale page and "chalk" the dark text. */
+:root { --veil: 3 9 6; --mid: 0.35; --top: 0.6; --stage: linear-gradient(#040907, #0f2218 55%, #0b2a16 56%, #07140c); --pop: var(--color-turf); }
+:root[data-theme='light'] {
+  --color-night: #f6f9f4;
+  --color-night-2: #e9f0e7;
+  --color-night-3: #dae5d9;
+  --color-line: #bccdc0;
+  --color-chalk: #0d1a13;
+  --color-mist: #485b50;
+  --color-lit: #17733a;
+  --color-bad: #b3261e;
+  --color-gold: #8f5200;
+  --color-edge: #7f9c8b;
+  --color-dim: #56695e;
+  --veil: 246 249 244;
+  --mid: 0;
+  --top: 0.88;
+  --stage: linear-gradient(#8fbfe0, #dcebea 55%, #5da25f 56%, #3f8a47);
+  --pop: #46c46f;
+}
+/* Green panels and photos look the same in both modes. */
+:root[data-theme='light'] :is(.mown, .night) {
+  --color-night: #07100b;
+  --color-night-2: #0d1a13;
+  --color-night-3: #15271d;
+  --color-line: #274034;
+  --color-chalk: #eef3ec;
+  --color-mist: #a9bbb0;
+  --color-lit: #46c46f;
+  --color-bad: #ff8d7a;
+  --color-gold: #f5a623;
+  --color-edge: #4b7560;
+  --color-dim: #8ba094;
+}
+/* Boxes you type in are pale again, also on a green panel. */
+:root[data-theme='light'] .mown .field { --color-night-2: #f6f9f4; --color-line: #f6f9f4; --color-chalk: #0d1a13; --color-dim: #56695e; --color-lit: #0d1a13; }
+/* The swap happens behind the liquid. Without this, every button would fade on its own afterwards. */
+.swapping, .swapping *, .swapping ::before, .swapping ::after { transition: none !important; }
 
 /* A phone held sideways */
 @custom-variant short (@media (max-height: 480px));
 
 @layer base {
   html { background: var(--color-night); color: var(--color-chalk); color-scheme: dark; scroll-padding-top: 96px; -webkit-tap-highlight-color: transparent; }
+  html[data-theme='light'] { color-scheme: light; }
   body { font-size: 1.0625rem; line-height: 1.6; overflow-x: clip; -webkit-font-smoothing: antialiased; }
   button, a, select, input[type='radio'], input[type='checkbox'], summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 3px solid var(--color-amber); outline-offset: 3px; border-radius: 4px; }
-  ::selection { background: var(--color-amber); color: var(--color-night); }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; border-radius: 4px; }
+  ::selection { background: var(--color-amber); color: var(--color-ink); }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   img { max-width: 100%; }
@@ -59,26 +103,28 @@
   .btn-main:hover:not(:disabled) { background: #ffbc4a; }
   .btn-line { border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); }
   .btn-line:hover:not(:disabled) { border-color: currentColor; }
-  .btn-bad { background: var(--color-bad); color: #2b0a04; }
-  .btn-bad:hover:not(:disabled) { background: #ffa595; }
+  .btn-bad { background: var(--color-bad); color: var(--color-night); }
+  .btn-bad:hover:not(:disabled) { background: color-mix(in srgb, var(--color-bad) 85%, var(--color-chalk)); }
   .btn-small { min-height: 44px; padding: 0.4rem 1rem; font-size: 0.95rem; }
 
   .field { width: 100%; min-height: 50px; padding: 0.7rem 0.95rem; border-radius: 10px; background: var(--color-night-2); border: 1.5px solid var(--color-line);
     color: var(--color-chalk); font-size: 1rem; transition: border-color 0.2s; }
-  .field:hover { border-color: #3b5e4c; }
+  .field:hover { border-color: var(--color-edge); }
   .field:focus { outline: none; border-color: var(--color-lit); }
   .field[aria-invalid='true'] { border-color: var(--color-bad); }
-  .field::placeholder { color: #7f9488; }
-  select.field { appearance: none; padding-right: 2.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9bbb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.95rem center; }
+  .field::placeholder { color: var(--color-dim); }
+  select.field { appearance: none; padding-right: 2.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d9186' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.95rem center; }
+  @media (max-width: 359px) { select.field { padding-inline: 0.7rem 1.9rem; background-position-x: right 0.6rem; } }
 
   .chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0.35rem 1.05rem; border-radius: 999px; border: 1.5px solid var(--color-line); white-space: nowrap; font-weight: 600; font-size: 0.97rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
-  .chip:hover { border-color: #4b7560; }
+  .chip:hover { border-color: var(--color-edge); }
   .chip[aria-pressed='true'], .chip[aria-current='page'], .chip[aria-selected='true'] { background: var(--color-chalk); border-color: var(--color-chalk); color: var(--color-night); }
 
   .link { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
   .link:hover { text-decoration-color: currentColor; }
 
   /* Mowed stripes */
+  .mown, .night { color: var(--color-chalk); }
   .mown { background: repeating-linear-gradient(90deg, #1a7a3a 0 clamp(60px, 8vw, 120px), #17703500 clamp(60px, 8vw, 120px) clamp(120px, 16vw, 240px)), #15672f; }
 
   .rail { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -86,14 +132,15 @@
   .rail > * { scroll-snap-align: start; flex: none; }
 
   .sport-row .word { font-stretch: 75%; transition: font-stretch 0.55s var(--ease-kick), color 0.25s; }
-  .sport-row:hover .word, .sport-row:focus-visible .word { font-stretch: 112%; color: var(--color-turf); }
+  .sport-row:hover .word, .sport-row:focus-visible .word { font-stretch: 112%; color: var(--pop); }
 
   .photo img, .photo > svg { transition: transform 0.9s var(--ease-kick); }
   a:hover .photo img, a:hover .photo > svg { transform: scale(1.045); }
 
-  .skeleton { background: linear-gradient(90deg, #0d1a13 25%, #16291e 45%, #0d1a13 65%); background-size: 300% 100%; animation: shimmer 1.5s linear infinite; border-radius: 14px; }
+  .skeleton { background: linear-gradient(90deg, var(--color-night-2) 25%, var(--color-night-3) 45%, var(--color-night-2) 65%); background-size: 300% 100%; animation: shimmer 1.5s linear infinite; border-radius: 14px; }
   .progress { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; background: var(--color-amber); transform-origin: 0 50%; animation: creep 8s 0.15s cubic-bezier(0.05, 0.8, 0.2, 1) both; }
   @keyframes creep { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+  @keyframes turn { from { transform: rotate(-90deg) scale(0.4); opacity: 0; } }
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
   dialog { margin: auto; padding: 0; border: 0; color: inherit; background: var(--color-night-2); width: min(560px, calc(100vw - 2rem)); max-height: min(88dvh, 860px); border-radius: 20px; }

@@ -6,7 +6,7 @@ import { api } from '../../lib/api.js';
 import { plural, stamp } from '../../lib/format.js';
 import { Head } from './shell.jsx';
 
-const Stars = ({ n }) => <span className="flex" role="img" aria-label={`${n} of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`size-5 ${i <= n ? 'fill-amber text-amber' : 'text-line'}`} aria-hidden="true" />)}</span>;
+const Stars = ({ n }) => <span className="flex" role="img" aria-label={`${n} of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`size-5 ${i <= n ? 'fill-amber text-gold' : 'text-line'}`} aria-hidden="true" />)}</span>;
 
 export default function Reviews() {
   useTitle('My reviews');

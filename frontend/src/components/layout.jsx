@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-rou
 import { loading } from '../lib/ahead.js';
 import { homeFor, useUser } from '../lib/auth.js';
 import { Bell } from './bell.jsx';
+import { ThemeSwitch } from './theme-switch.jsx';
 import { Mark } from './ui.jsx';
 
 const Assistant = lazy(() => import('./assistant.jsx'));
@@ -39,22 +40,25 @@ function Header() {
   }, [open]);
   return (
     <header className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${solid || open ? 'bg-night' : ''}`}>
-      <div className="wrap flex h-18 items-center justify-between gap-6">
-        <Link to="/" className="flex min-h-11 items-center gap-2.5" aria-label="BookMyTurf BD, home"><Mark /><span className="title pt-1 text-2xl whitespace-nowrap max-[359px]:text-xl">BookMyTurf <span className="text-amber">BD</span></span></Link>
+      <div className="wrap flex h-18 items-center justify-between gap-2 sm:gap-6">
+        <Link to="/" className="flex min-h-11 items-center gap-2.5" aria-label="BookMyTurf BD, home"><Mark /><span className="title pt-1 text-2xl whitespace-nowrap max-[359px]:text-xl">BookMyTurf <span className="text-gold">BD</span></span></Link>
         <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
           {LINKS.map(([to, label]) => (
-            <NavLink key={to} to={to} className={({ isActive }) => `relative py-2 font-medium transition-colors hover:text-white ${isActive ? 'text-white after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-amber' : 'text-chalk/80'}`}>{label}</NavLink>
+            <NavLink key={to} to={to} className={({ isActive }) => `relative py-2 font-medium transition-colors hover:text-chalk ${isActive ? 'text-chalk after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-amber' : 'text-chalk/80'}`}>{label}</NavLink>
           ))}
+          {!user && <Link to="/signup?as=owner" className="hidden py-2 font-medium text-gold hover:text-chalk xl:block">List your turf</Link>}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center sm:gap-2">
           <Bell /><AccountButton className="hidden sm:inline-flex" />
           {books && <Link to="/turfs" className="btn btn-main btn-small hidden sm:inline-flex">Book now</Link>}
-          <button ref={button} className="-mr-2 grid size-12 place-items-center rounded-full lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
+          <ThemeSwitch className="lg:-mr-3" />
+          <button ref={button} className="-mr-2 grid size-12 max-[359px]:size-10 place-items-center rounded-full lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>
       {open && (
         <nav id="menu" aria-label="Mobile" data-lenis-prevent className="wrap flex h-[calc(100dvh-4.5rem)] flex-col overflow-y-auto pb-8 lg:hidden">
-          {LINKS.map(([to, label]) => <NavLink key={to} to={to} className="display border-b border-line/60 pt-4 pb-2 text-5xl aria-[current=page]:text-amber">{label}</NavLink>)}
+          {LINKS.map(([to, label]) => <NavLink key={to} to={to} className="display border-b border-line/60 pt-4 pb-2 text-5xl aria-[current=page]:text-gold">{label}</NavLink>)}
+          {!user && <Link to="/signup?as=owner" className="flex min-h-14 items-center text-lg font-semibold text-gold">Own a turf? List it here</Link>}
           <div className="mt-auto grid grid-cols-2 gap-3 pt-8"><AccountButton onClick={() => setOpen(false)} />{books && <Link to="/turfs" className="btn btn-main btn-small">Book now</Link>}</div>
         </nav>
       )}
@@ -68,10 +72,10 @@ function Footer() {
       <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr]">
         <div><div className="flex items-center gap-2.5"><Mark /><span className="title pt-1 text-2xl">BookMyTurf BD</span></div><p className="mt-3 text-mist">Your game, your turf, your time.</p></div>
         <nav aria-label="Play" className="grid content-start gap-2"><h2 className="font-semibold">Play</h2>
-          {[['/turfs', 'Find a turf'], ['/events', 'Open games'], ['/events?tab=tournaments', 'Tournaments']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-white">{l}</Link>)}</nav>
+          {[['/turfs', 'Find a turf'], ['/events', 'Open games'], ['/events?tab=tournaments', 'Tournaments']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-chalk">{l}</Link>)}</nav>
         <nav aria-label="Company" className="grid content-start gap-2"><h2 className="font-semibold">BookMyTurf</h2>
-          {[['/about', 'About'], ['/signup?as=owner', 'List your turf'], ['/contact', 'Contact']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-white">{l}</Link>)}</nav>
-        <div className="grid content-start gap-2 text-mist"><h2 className="font-semibold text-chalk">Visit or call</h2><p>1st Floor, Tech Park, Gulshan, Dhaka</p><a href="tel:+8801300683080" className="flex min-h-11 items-center hover:text-white">+880 1300 683080</a></div>
+          {[['/about', 'About'], ['/signup?as=owner', 'List your turf'], ['/contact', 'Contact']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-chalk">{l}</Link>)}</nav>
+        <div className="grid content-start gap-2 text-mist"><h2 className="font-semibold text-chalk">Visit or call</h2><p>1st Floor, Tech Park, Gulshan, Dhaka</p><a href="tel:+8801300683080" className="flex min-h-11 items-center hover:text-chalk">+880 1300 683080</a></div>
       </div>
     </footer>
   );

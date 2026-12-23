@@ -26,7 +26,7 @@ export function Rating({ value, count, className = '' }) {
   if (!count) return <span className={`text-mist ${className}`}>No reviews yet</span>;
   return (
     <span className={`inline-flex items-center gap-1.5 ${className}`}>
-      <Star className="size-4 fill-amber text-amber" aria-hidden="true" /><span className="font-semibold">{Number(value).toFixed(1)}</span>
+      <Star className="size-4 fill-amber text-gold" aria-hidden="true" /><span className="font-semibold">{Number(value).toFixed(1)}</span>
       <span className="opacity-75">({count})</span><span className="sr-only">out of 5 stars</span>
     </span>
   );
@@ -38,7 +38,7 @@ export function StarPicker({ value, onChange }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <label key={n} className="grid size-11 cursor-pointer place-items-center rounded-lg has-focus-visible:outline-3 has-focus-visible:outline-amber">
           <input type="radio" name="rating" className="sr-only" checked={value === n} onChange={() => onChange(n)} aria-label={`${n} star${n > 1 ? 's' : ''}`} />
-          <Star className={`size-7 transition-colors ${n <= value ? 'fill-amber text-amber' : 'text-line'}`} aria-hidden="true" />
+          <Star className={`size-7 transition-colors ${n <= value ? 'fill-amber text-gold' : 'text-line'}`} aria-hidden="true" />
         </label>
       ))}
     </div>

@@ -71,7 +71,7 @@ export default function OwnerBookings() {
           : <ul className="border-t border-line">{list.map((b) => (
             <li key={b.booking_id} className="grid gap-x-6 gap-y-3 border-b border-line py-5 sm:grid-cols-[7.5rem_1fr_auto] sm:items-center">
               <div className="flex items-baseline gap-3 sm:block"><p className="num text-3xl">{hour(b.start_time)}</p><p className="text-mist">{day(b.play_date)}</p></div>
-              <div className="min-w-0 wrap-anywhere"><h2 className="text-lg font-semibold">{b.turf_name}</h2><Customer b={b} /><p className={b.refund_due > 0 || b.remaining > 0 ? 'text-amber' : 'text-mist'}>{state(b)}</p></div>
+              <div className="min-w-0 wrap-anywhere"><h2 className="text-lg font-semibold">{b.turf_name}</h2><Customer b={b} /><p className={b.refund_due > 0 || b.remaining > 0 ? 'text-gold' : 'text-mist'}>{state(b)}</p></div>
               <div className="flex flex-wrap items-center gap-4 sm:justify-end">{b.booking_code && b.status === 'confirmed' && <p className="num text-3xl tracking-wider"><span className="sr-only">Code </span>{b.booking_code}</p>}{actions(b)}</div>
             </li>))}</ul>}
       </div>

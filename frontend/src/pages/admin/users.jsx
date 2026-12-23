@@ -35,7 +35,7 @@ export default function Users() {
         <ul className="border-t border-line">{list.map((u) => (
           <li key={u.user_id} className="flex items-center gap-4 border-b border-line py-4"><Avatar id={u.user_id} name={u.business_name ?? u.name} />
             <div className="min-w-0 flex-1 wrap-anywhere"><h2 className="text-lg font-semibold">{u.business_name ?? u.name}{u.suspended_at && <span className="ml-2 rounded-full bg-bad px-2.5 py-0.5 text-sm text-night">Suspended</span>}</h2><p className="text-mist">{u.business_name && `${u.name}, `}{u.email}</p>{role === 'owner' && <p>{u.turfs.length ? u.turfs.join(', ') : 'No turfs yet'}</p>}</div>
-            <div className="hidden text-right text-mist sm:block"><p>{plural(u.bookings, 'booking')}{u.reports > 0 && <span className="text-amber">, {plural(u.reports, 'report')}</span>}</p><p>Joined {stamp(u.created_at)}</p></div>
+            <div className="hidden text-right text-mist sm:block"><p>{plural(u.bookings, 'booking')}{u.reports > 0 && <span className="text-gold">, {plural(u.reports, 'report')}</span>}</p><p>Joined {stamp(u.created_at)}</p></div>
             <button className="btn btn-line btn-small" aria-label={`${u.suspended_at ? 'Restore' : 'Suspend'} ${u.name}`} onClick={() => setWho(u)}>{u.suspended_at ? 'Restore' : 'Suspend'}</button></li>))}</ul></>}</div>
       <Dialog open={!!who} onClose={() => setWho(null)} title={who?.suspended_at ? 'Restore this account?' : 'Suspend this account?'}>{who && <Suspend u={who} done={() => setWho(null)} />}</Dialog>
     </>

@@ -26,7 +26,7 @@ function NextMatch({ bookings, games }) {
   );
   return (
     <motion.section aria-label="Next match" initial={{ opacity: 0, y: 40, rotate: -1.2 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.8, ease: [0.2, 0.9, 0.25, 1] }}>
-      <MatchTicket date={m.play_date} time={m.start_time} title={m.title} venue={m.title === m.turf_name ? m.location : m.turf_name} stub={<p className="hidden font-semibold text-turf sm:mt-6 sm:block">{until(m.play_date)}</p>}>
+      <MatchTicket date={m.play_date} time={m.start_time} title={m.title} venue={m.title === m.turf_name ? m.location : m.turf_name} stub={<p className="hidden font-semibold text-[var(--pop)] sm:mt-6 sm:block">{until(m.play_date)}</p>}>
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><p className="font-semibold">{m.label}{m.code && <span className="num mt-1 block text-4xl tracking-wider">{m.code}</span>}</p>
           <Link to={m.to} className="btn bg-night text-chalk hover:bg-night-3">{m.event_id ? 'Open game' : 'See booking'}<ArrowRight className="go size-5" /></Link></div>
       </MatchTicket>

@@ -22,12 +22,12 @@ function Step({ step, n, progress }) {
   const opacity = useTransform(progress, step.at, [0, 1, 1, 0].slice(0, step.at.length));
   const y = useTransform(progress, step.at, [60, 0, 0, -60].slice(0, step.at.length));
   const visibility = useTransform(opacity, (o) => (o < 0.01 ? 'hidden' : 'visible'));
-  const shade = `radial-gradient(60% 75% at ${step.side === 'left' ? '12%' : '88%'} 55%, rgb(3 9 6 / 0.82), transparent)`;
+  const shade = `radial-gradient(60% 75% at ${step.side === 'left' ? '12%' : '88%'} 55%, rgb(var(--veil) / 0.82), transparent)`;
   return (
-    <motion.li style={{ opacity, visibility }} className="absolute inset-0"><div className="absolute inset-0 max-sm:bg-[linear-gradient(to_top,rgb(3_9_6/.92)_20%,transparent_65%)] sm:[background:var(--shade)]" style={{ '--shade': shade }} />
+    <motion.li style={{ opacity, visibility }} className="absolute inset-0"><div className="absolute inset-0 max-sm:bg-[linear-gradient(to_top,rgb(var(--veil)/.92)_20%,transparent_65%)] sm:[background:var(--shade)]" style={{ '--shade': shade }} />
     <motion.div style={{ y }} className={`wrap absolute inset-x-0 bottom-[9svh] flex sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 ${step.side === 'right' ? 'sm:justify-end' : ''}`}>
       <div className="flex max-w-md gap-5">
-        <span className="num text-[clamp(5rem,12vw,9rem)] short:text-[5rem] leading-[0.8] text-amber" aria-hidden="true">{n}</span>
+        <span className="num text-[clamp(5rem,12vw,9rem)] short:text-[5rem] leading-[0.8] text-gold" aria-hidden="true">{n}</span>
         <div><h3 className="display text-[clamp(2.5rem,5vw,4rem)]">{step.title}</h3><p className="mt-3 text-lg text-chalk/90">{step.text}</p>
           {n === 3 && <Link to="/turfs" className="btn btn-main mt-5">Find a turf<ArrowRight className="go size-5" /></Link>}</div>
       </div>
@@ -37,7 +37,7 @@ function Step({ step, n, progress }) {
 
 function HeroCopy() {
   return (
-    <><div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(3_9_6/.8),transparent_30%),linear-gradient(100deg,rgb(3_9_6/.8)_5%,transparent_55%)]" />
+    <><div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(var(--veil)/.8),transparent_30%),linear-gradient(100deg,rgb(var(--veil)/.8)_5%,transparent_55%)]" />
     <div className="wrap relative flex h-full flex-col justify-start pt-[16svh] sm:justify-center sm:pt-0 short:justify-center short:pt-16">
       <h1 className="display text-[min(clamp(3.9rem,10.5vw,9.5rem),19svh)] short:text-[13svh]" aria-label="Book your game, anytime in Dhaka">
         {['Book your', 'game, anytime', 'in Dhaka'].map((line, i) => (
@@ -65,7 +65,7 @@ function Opening() {
     <>
       <section ref={track} className="relative h-svh"><Stage track={track} /><HeroCopy /></section>
       <section className="wrap py-20"><h2 className="display text-5xl">How it works</h2>
-        <ol className="mt-10 grid gap-10 md:grid-cols-3">{STEPS.map((s, i) => <li key={s.title}><span className="num text-7xl text-amber">{i + 1}</span><h3 className="title mt-2 text-3xl">{s.title}</h3><p className="mt-2 text-mist">{s.text}</p></li>)}</ol></section>
+        <ol className="mt-10 grid gap-10 md:grid-cols-3">{STEPS.map((s, i) => <li key={s.title}><span className="num text-7xl text-gold">{i + 1}</span><h3 className="title mt-2 text-3xl">{s.title}</h3><p className="mt-2 text-mist">{s.text}</p></li>)}</ol></section>
     </>
   );
   return (
@@ -182,7 +182,7 @@ function Closing() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 1], ['-12%', '12%']);
   return (
-    <section ref={ref} className="relative grid min-h-[92svh] place-items-center overflow-hidden text-center">
+    <section ref={ref} className="night relative grid min-h-[92svh] place-items-center overflow-hidden text-center">
       <motion.img {...pic('/img/chalk-line.webp', '100vw')} alt="" loading="lazy" style={{ y }} className="absolute inset-x-0 -top-[14%] h-[128%] w-full max-w-none object-cover" />
       <div className="absolute inset-0 bg-night/55" />
       <div className="wrap relative py-24">

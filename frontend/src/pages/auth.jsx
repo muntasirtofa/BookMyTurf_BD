@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Store, Volleyball } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ConfirmCode } from '../components/confirm-code.jsx';
@@ -22,7 +22,7 @@ function PasswordField({ error, ...props }) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative"><Field type={show ? 'text' : 'password'} maxLength={128} required error={error} {...props} />
-      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-[34px] right-1.5 grid size-11 place-items-center rounded-lg text-mist hover:text-white">{show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}</button></div>
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-[34px] right-1.5 grid size-11 place-items-center rounded-lg text-mist hover:text-chalk">{show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}</button></div>
   );
 }
 
@@ -31,6 +31,9 @@ function useForm(initial) {
   return [f, (k) => ({ value: f[k], onChange: (e) => setF((o) => ({ ...o, [k]: e.target.value })) })];
 }
 const submit = (m) => (e) => { e.preventDefault(); if (!m.isPending) m.mutate(); };
+
+const KINDS = [[false, Volleyball, 'I want to play', 'Book turfs, join games and add friends.'], [true, Store, 'I own a turf', 'List your turf and manage its bookings.']];
+const signupLink = (owner, next) => { const q = new URLSearchParams(); if (owner) q.set('as', 'owner'); else if (next) q.set('next', next); return `/signup${q.size ? `?${q}` : ''}`; };
 
 export function Login() {
   useTitle('Log in');
@@ -41,13 +44,18 @@ export function Login() {
   const go = useMutation({ mutationFn: () => login(f), onSuccess: (u) => navigate(next ?? homeFor(u), { replace: true }) });
   if (user && !go.isPending && !go.isSuccess) return <Navigate to={next ?? homeFor(user)} replace />;
   return (
-    <Frame title="Welcome back" intro={<>New here? <Link className="link text-chalk" to={`/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Create an account</Link></>}>
+    <Frame title="Welcome back" intro="Players and turf owners log in here. We take you straight to your own page.">
       {params.get('ended') && !go.error && <p role="status" className="mb-6 rounded-xl bg-turf/30 px-4 py-3 font-semibold">You were logged out. Log in to carry on where you left off.</p>}
       <form className="grid gap-5" onSubmit={submit(go)}>
         <Field label="Email" type="email" autoComplete="email" required {...bind('email')} /><PasswordField label="Password" autoComplete="current-password" {...bind('password')} />
         <Problem error={go.error} /><button className="btn btn-main" disabled={go.isPending}>{go.isPending ? 'Logging in' : 'Log in'}</button>
         <Link to="/forgot" className="link w-fit py-2">Forgot password?</Link>
       </form>
+      <h2 className="title mt-8 border-t border-line pt-8 text-2xl">New here? Create an account</h2>
+      <ul className="mt-4 grid gap-3">{KINDS.map(([owner, Icon, name, text]) => (
+        <li key={name}><Link to={signupLink(owner, next)} className="group flex items-center gap-4 rounded-2xl border-[1.5px] border-line p-4 transition-colors hover:border-edge">
+          <Icon className="size-7 flex-none text-gold" aria-hidden="true" /><span className="flex-1"><span className="block font-semibold">{name}</span><span className="block text-[0.97rem] text-mist">{text}</span></span>
+          <ArrowRight className="size-5 flex-none transition-transform group-hover:translate-x-1" aria-hidden="true" /></Link></li>))}</ul>
     </Frame>
   );
 }
@@ -84,7 +92,9 @@ export function Signup() {
   const role = (o) => setParams((p) => { o ? p.set('as', 'owner') : p.delete('as'); return p; }, { replace: true, preventScrollReset: true });
   return (
     <Frame title={owner ? 'List your turf' : 'Join the game'} photo={owner ? '/img/sports-grill.webp' : '/img/training.webp'} intro={<>Already have an account? <Link className="link text-chalk" to={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Log in</Link></>}>
-      <div className="mb-6 flex gap-2" role="group" aria-label="Account type"><button className="chip" aria-pressed={!owner} onClick={() => role(false)}>I play</button><button className="chip" aria-pressed={owner} onClick={() => role(true)}>I own a turf</button></div>
+      <div className="mb-7 grid gap-3 sm:grid-cols-2" role="group" aria-label="Account type">{KINDS.map(([o, Icon, name, text]) => (
+        <button key={name} type="button" aria-pressed={o === owner} onClick={() => role(o)} className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition-colors ${o === owner ? 'border-amber bg-night-2' : 'border-line hover:border-edge'}`}>
+          <Icon className={`mt-0.5 size-6 flex-none ${o === owner ? 'text-gold' : 'text-mist'}`} aria-hidden="true" /><span><span className="block font-semibold">{name}</span><span className="block text-[0.95rem] leading-snug text-mist">{text}</span></span></button>))}</div>
       <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (!differ && !go.isPending) go.mutate(); }}>
         <div className="grid gap-5 sm:grid-cols-2"><Field label="First name" autoComplete="given-name" required maxLength={49} error={err.first_name} {...bind('first_name')} /><Field label="Last name" autoComplete="family-name" required maxLength={49} error={err.last_name} {...bind('last_name')} /></div>
         {owner && <Field label="Business or turf name" autoComplete="organization" required minLength={2} maxLength={150} error={err.business_name} {...bind('business_name')} />}
@@ -95,7 +105,7 @@ export function Signup() {
           <Field label="Gender (optional)" as="select" {...bind('gender')}><option value="">Prefer not to say</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Field></div>}
         <PasswordField label="Password" autoComplete="new-password" minLength={8} hint="At least 8 characters. A few unrelated words work well." error={err.password} {...bind('password')} />
         <PasswordField label="Repeat password" autoComplete="new-password" error={differ && 'The passwords do not match.'} {...bind('again')} />
-        <Problem error={unplaced(go.error, f)} /><button className="btn btn-main" disabled={go.isPending || differ}>{go.isPending ? 'Creating your account' : 'Create account'}</button>
+        <Problem error={unplaced(go.error, f)} /><button className="btn btn-main" disabled={go.isPending || differ}>{go.isPending ? 'Creating your account' : owner ? 'Create owner account' : 'Create player account'}</button>
       </form>
     </Frame>
   );

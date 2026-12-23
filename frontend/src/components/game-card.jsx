@@ -5,7 +5,7 @@ import { day, hour, plural, SPORTS, taka } from '../lib/format.js';
 export function Places({ taken, total }) {
   return (
     <span className="flex flex-wrap gap-1.5" aria-hidden="true">
-      {total <= 30 ? Array.from({ length: total }, (_, i) => <span key={i} className={`size-3 rounded-full ${i < taken ? 'bg-amber' : 'border-2 border-[#4b7560]'}`} />)
+      {total <= 30 ? Array.from({ length: total }, (_, i) => <span key={i} className={`size-3 rounded-full ${i < taken ? 'bg-amber' : 'border-2 border-edge'}`} />)
         : <span className="h-3 w-44 overflow-hidden rounded-full bg-night-3"><span className="block h-full bg-amber" style={{ width: `${(taken / total) * 100}%` }} /></span>}
     </span>
   );

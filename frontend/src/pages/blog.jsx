@@ -51,7 +51,7 @@ export function Article() {
   if (!b) return <div className="wrap pt-32"><div className="skeleton h-[60vh]" /></div>;
   return (
     <article className="wrap max-w-4xl! pt-28 pb-28 sm:pt-36">
-      <Link to="/blog" className="inline-flex items-center gap-2 py-2 text-mist hover:text-white"><ArrowLeft className="size-4" />All articles</Link>
+      <Link to="/blog" className="inline-flex items-center gap-2 py-2 text-mist hover:text-chalk"><ArrowLeft className="size-4" />All articles</Link>
       <h1 className="display mt-4 text-[clamp(2.8rem,7vw,5.6rem)] wrap-anywhere">{b.title}</h1>
       <div className="mt-4"><Meta b={b} /><p className="text-[0.97rem] text-mist">By {b.author}</p></div>
       <Picture src={b.image_url} className="mt-8 aspect-[2/1]" />

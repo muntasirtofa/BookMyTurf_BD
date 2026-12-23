@@ -3,10 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <title>BookMyTurf BD</title>
     <meta name="description" content="Find and book football and cricket turfs in Dhaka. See free slots, compare prices and join open games." />
     <meta name="theme-color" content="#07100b" />
+    <script>
+      try {
+        if (localStorage.getItem('bmt-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          document.querySelector('meta[name=theme-color]').content = '#f6f9f4';
+        }
+      } catch { /* private window */ }
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>

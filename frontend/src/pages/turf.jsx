@@ -23,7 +23,7 @@ function Prices({ turf }) {
   return (
     <ul className="mt-3 grid gap-1 text-[0.97rem] text-mist">
       {turf.peak_price && <li>{taka(turf.peak_price)} from {at(turf.peak_from)} to {at(turf.peak_to)} on {turf.peak_days.length === 7 ? 'every day' : turf.peak_days.map((d) => WEEK[d]).join(', ')}</li>}
-      {turf.last_minute_off > 0 && <li className="flex items-center gap-1.5 text-amber"><Zap className="size-4 flex-none fill-amber" aria-hidden="true" />{turf.last_minute_off}% off any slot still free 6 hours before it starts</li>}
+      {turf.last_minute_off > 0 && <li className="flex items-center gap-1.5 text-gold"><Zap className="size-4 flex-none fill-amber" aria-hidden="true" />{turf.last_minute_off}% off any slot still free 6 hours before it starts</li>}
     </ul>
   );
 }
@@ -68,7 +68,7 @@ function Booking({ turf }) {
       <Prices turf={turf} />
       <div className="rail -mx-5 mt-5 !gap-2 scroll-px-5 px-5 sm:mx-0 sm:grid sm:grid-cols-8 sm:px-0" role="group" aria-label="Day">
         {days.map((d, i) => (
-          <button key={d} aria-pressed={d === date} onClick={() => pick(d)} className="grid min-w-16 justify-items-center gap-1 rounded-2xl border-[1.5px] border-line px-3 sm:min-w-0 sm:px-0 pt-2.5 pb-2 transition-colors hover:border-[#4b7560] aria-pressed:border-chalk aria-pressed:bg-chalk aria-pressed:text-night">
+          <button key={d} aria-pressed={d === date} onClick={() => pick(d)} className="grid min-w-16 justify-items-center gap-1 rounded-2xl border-[1.5px] border-line px-3 sm:min-w-0 sm:px-0 pt-2.5 pb-2 transition-colors hover:border-edge aria-pressed:border-chalk aria-pressed:bg-chalk aria-pressed:text-night">
             <span className="text-[0.95rem] font-medium">{i === 0 ? 'Today' : day(d, { weekday: 'short' })}</span><span className="num text-3xl">{Number(d.slice(8))}</span>
           </button>
         ))}
@@ -120,7 +120,7 @@ export default function Turf() {
     <article>
       <div className="relative h-[clamp(340px,58svh,620px)]">
         <Hero turf={turf} image={turf.images[shown]} />
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-night),rgb(7_16_11/.35)_55%,rgb(7_16_11/.6))]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-night),rgb(var(--veil)/var(--mid))_55%,rgb(var(--veil)/var(--top)))]" />
         <div className="wrap absolute inset-x-0 bottom-0 z-2 pb-6"><SaveTurf turf={turf} className="mb-4" /><h1 className="display max-w-5xl text-[clamp(3rem,8.5vw,7.5rem)]">{turf.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1"><span className="flex items-start gap-1.5"><MapPin className="mt-1 size-4 flex-none" aria-hidden="true" />{turf.location}</span><Rating value={turf.avg_rating} count={turf.review_count} /></div></div>
       </div>
