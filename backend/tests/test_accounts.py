@@ -148,7 +148,8 @@ def test_friends_chat_and_reviews(new_user):
     assert b.ok("GET", "/chats")[0]["last_message"] == "Game on Friday? <script>"
     m = b.ok("GET", f"/chats/{a.id}")
     assert len(m) == 1 and not m[0]["mine"] and b.ok("GET", "/me/badges")["chats"] == 0
-    assert b.ok("GET", f"/chats/{a.id}?after={m[0]['chat_id']}") == []
+    assert b.ok("GET", f"/chats/{a.id}?after={m[0]['chat_id']}") == [] == b.ok("GET", f"/chats/{a.id}?before={m[0]['chat_id']}")
+    assert len(b.ok("GET", f"/chats/{a.id}?before={m[0]['chat_id'] + 1}")) == 1
     c.no(403, "POST", f"/chats/{a.id}", message="hi")
     c.no(403, "POST", f"/players/{a.id}/reviews", rating=1, comment="x")
     a.ok("POST", f"/players/{b.id}/reviews", rating=4, comment="Great passer")
@@ -170,6 +171,7 @@ def test_blog(new_user, guest):
     assert guest.ok("GET", f"/blogs/{pid}")["author"] == a.user["name"]
     row = guest.ok("GET", "/blogs?q=pressing&category=training")[0]
     assert "content" not in row and len(row["excerpt"]) <= 161
+    assert [p["blog_id"] for p in guest.ok("GET", f"/blogs?author={a.id}")] == [pid] and guest.ok("GET", f"/blogs?author={b.id}") == []
     b.no(404, "DELETE", f"/blogs/{pid}")
     a.ok("DELETE", f"/blogs/{pid}")
     guest.no(404, "GET", f"/blogs/{pid}")

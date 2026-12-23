@@ -20,7 +20,7 @@ Find, compare and book football and cricket turfs in Dhaka. This is a full rebui
 - [x] 1. Database
 - [x] 2. FastAPI backend
 - [x] 3. Public website
-- [ ] 4. Player dashboard
+- [x] 4. Player dashboard
 - [ ] 5. Owner and admin panels
 - [ ] 6. Deployment
 

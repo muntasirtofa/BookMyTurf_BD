@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, useRouteError } from 'react-router';
+import { createBrowserRouter, Navigate, useRouteError } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from './components/layout.jsx';
 import { ApiError } from './lib/api.js';
@@ -18,6 +18,8 @@ const Blog = page(() => import('./pages/blog.jsx')), Article = page(() => import
 const Login = page(auth, 'Login'), Signup = page(auth, 'Signup'), Forgot = page(auth, 'Forgot');
 const About = page(info, 'About'), Services = page(info, 'Services'), Contact = page(info, 'Contact'), Missing = page(info, 'Missing');
 const Checkout = page(pay, 'Checkout'), Result = page(pay, 'Result'), Account = page(() => import('./pages/account.jsx'));
+const Shell = page(() => import('./pages/app/shell.jsx')), Feed = page(() => import('./pages/app/feed.jsx')), CreateGame = page(() => import('./pages/app/create.jsx')), Bookings = page(() => import('./pages/app/bookings.jsx'));
+const Friends = page(() => import('./pages/app/friends.jsx')), Chat = page(() => import('./pages/app/chat.jsx')), Reviews = page(() => import('./pages/app/reviews.jsx')), Posts = page(() => import('./pages/app/posts.jsx')), Profile = page(() => import('./pages/app/profile.jsx'));
 
 function Crash() {
   console.error(useRouteError());
@@ -36,7 +38,11 @@ const router = createBrowserRouter([{
     { path: '/blog', element: <Blog /> }, { path: '/blog/:id', element: <Article /> },
     { path: '/login', element: <Login /> }, { path: '/signup', element: <Signup /> }, { path: '/forgot', element: <Forgot /> },
     { path: '/checkout/:tran', element: <Checkout /> }, { path: '/payment/:tran', element: <Result /> },
-    ...['/app/*', '/owner/*', '/admin/*'].map((path) => ({ path, element: <Account /> })),
+    { path: '/app', element: <Shell />, children: [
+      { index: true, element: <Navigate to="feed" replace /> }, { path: 'feed', element: <Feed /> }, { path: 'create', element: <CreateGame /> }, { path: 'bookings', element: <Bookings /> },
+      { path: 'friends', element: <Friends /> }, { path: 'chat', element: <Chat /> }, { path: 'reviews', element: <Reviews /> }, { path: 'posts', element: <Posts /> }, { path: 'account', element: <Profile /> }, { path: '*', element: <Navigate to="/app/feed" replace /> },
+    ] },
+    ...['/owner/*', '/admin/*'].map((path) => ({ path, element: <Account /> })),
     { path: '*', element: <Missing /> },
   ],
 }]);

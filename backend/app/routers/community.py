@@ -140,14 +140,15 @@ def conversations(user: Player, db: Database):
 
 
 @router.get("/chats/{friend_id}")
-def messages(friend_id: int, user: Player, db: Database, after: int = 0):
-    """The latest 100 messages, or only those newer than `after`. Opening a chat marks it as read."""
+def messages(friend_id: int, user: Player, db: Database, after: int = 0, before: int | None = None):
+    """The latest 100 messages, those newer than `after`, or the 100 just before `before`. Opening a chat marks it as read."""
     uid = user["user_id"]
     if not are_friends(db, uid, friend_id):
         fail(403, "You can only chat with friends.")
     rows = db.all("""select chat_id, sender_id = %s as mine, message, sent_at from chat
                      where least(sender_id, receiver_id) = least(%s::bigint, %s) and greatest(sender_id, receiver_id) = greatest(%s::bigint, %s)
-                       and chat_id > %s order by chat_id desc limit 100""", uid, uid, friend_id, uid, friend_id, after)
+                       and chat_id > %s and (%s::bigint is null or chat_id < %s) order by chat_id desc limit 100""",
+                  uid, uid, friend_id, uid, friend_id, after, before, before)
     db.run("update chat set read_at = now() where sender_id = %s and receiver_id = %s and read_at is null", friend_id, uid)
     return rows[::-1]
 
@@ -183,10 +184,10 @@ _BLOG = """select b.blog_id, b.user_id, b.title, b.category, b.content, b.image_
 
 
 @router.get("/blogs")
-def blogs(db: Database, q: Search = "", category: Category | None = None):
+def blogs(db: Database, q: Search = "", category: Category | None = None, author: int | None = None):
     rows = db.all(_BLOG + """where (strpos(lower(b.title), lower(%s)) > 0 or strpos(lower(b.content), lower(%s)) > 0)
-                               and (%s::text is null or b.category = %s) order by b.created_at desc limit 100""",
-                  q.strip(), q.strip(), category, category)
+                               and (%s::text is null or b.category = %s) and (%s::bigint is null or b.user_id = %s) order by b.created_at desc limit 100""",
+                  q.strip(), q.strip(), category, category, author, author)
     return [_post(r, False) for r in rows]
 
 

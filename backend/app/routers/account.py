@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field
 
 from ..db import Database
+from ..domain import now
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
 from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit
@@ -40,9 +41,11 @@ def me(user: User, db: Database):
     if user["role"] == "player":
         profile["stats"] = db.one("""select
             (select count(*) from event_participant p join event e using (event_id) where p.user_id = %s and e.status <> 'cancelled') as events_joined,
-            (select count(*) from booking where user_id = %s and status = 'confirmed') as matches_played,
+            (select count(*) from booking b join slot s using (slot_id)
+               where b.status = 'confirmed' and b.play_date + s.start_time + interval '1 hour' <= %s
+                 and (b.user_id = %s or exists (select from event_participant p where p.event_id = b.event_id and p.user_id = %s))) as matches_played,
             (select count(*) from friendship where %s in (requester_id, addressee_id) and status = 'accepted') as friends,
-            (select coalesce(round(avg(rating), 1), 0) from player_review where player_id = %s) as rating""", uid, uid, uid, uid)
+            (select coalesce(round(avg(rating), 1), 0) from player_review where player_id = %s) as rating""", uid, now().replace(tzinfo=None), uid, uid, uid, uid)
     elif user["role"] == "owner":
         profile["stats"] = db.one("""select
             (select count(*) from turf where owner_id = %s and is_active) as total_turfs,

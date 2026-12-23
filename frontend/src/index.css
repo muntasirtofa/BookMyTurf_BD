@@ -56,6 +56,8 @@
   .btn-main:hover:not(:disabled) { background: #ffbc4a; }
   .btn-line { border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); }
   .btn-line:hover:not(:disabled) { border-color: currentColor; }
+  .btn-bad { background: var(--color-bad); color: #2b0a04; }
+  .btn-bad:hover:not(:disabled) { background: #ffa595; }
   .btn-small { min-height: 44px; padding: 0.4rem 1rem; font-size: 0.95rem; }
 
   .field { width: 100%; min-height: 50px; padding: 0.7rem 0.95rem; border-radius: 10px; background: var(--color-night-2); border: 1.5px solid var(--color-line);
@@ -90,6 +92,9 @@
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
   dialog { margin: auto; padding: 0; border: 0; color: inherit; background: var(--color-night-2); width: min(560px, calc(100vw - 2rem)); max-height: min(88dvh, 860px); border-radius: 20px; }
+  dialog.side { margin: 0 0 0 auto; width: min(440px, 100vw); height: 100dvh; max-height: none; border-radius: 0; }
+  dialog.side[open] { animation-name: slide; }
+  @keyframes slide { from { transform: translateX(100%); } }
   dialog::backdrop { background: rgb(2 6 4 / 0.78); }
   dialog[open] { animation: rise 0.4s var(--ease-kick); }
   @keyframes rise { from { opacity: 0; transform: translateY(28px); } }

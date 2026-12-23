@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Empty, PageHead, Problem, useTitle } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
+import { useUser } from '../lib/auth.js';
 import { CATEGORIES, stamp } from '../lib/format.js';
 
 const FALLBACK = '/img/chalk-line.webp';
@@ -18,10 +19,11 @@ export default function Blog() {
   const set = (k, v) => setParams((p) => { v ? p.set(k, v) : p.delete(k); return p; }, { replace: true, preventScrollReset: true });
   useEffect(() => { if (text === q) return; const t = setTimeout(() => set('q', text.trim()), 300); return () => clearTimeout(t); }, [text]);
   const { data, error, refetch } = useQuery({ queryKey: ['blogs', q, category], placeholderData: keepPreviousData, queryFn: () => api(`/blogs?${new URLSearchParams({ q, ...(category && { category }) })}`) });
+  const { user } = useUser();
   const [lead, ...rest] = data ?? [];
   return (
     <>
-      <PageHead title="From the touchline">Tips, guides and insights on sport and turfs in Dhaka.</PageHead>
+      <PageHead title="From the touchline" aside={user?.role === 'player' && <Link className="btn btn-main" to="/app/posts?new=1">Write an article</Link>}>Tips, guides and insights on sport and turfs in Dhaka.</PageHead>
       <section className="wrap pb-28">
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="relative flex-1"><span className="sr-only">Search articles</span><Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-mist" aria-hidden="true" /><input type="search" className="field !pl-12" placeholder="Search articles" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} /></label>

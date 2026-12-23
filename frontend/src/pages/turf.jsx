@@ -3,13 +3,13 @@ import { Flag, MapPin } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { hasPhoto, TurfPicture } from '../components/turf-picture.jsx';
-import { Dialog, Empty, Field, Problem, Rating, StarPicker, useTitle } from '../components/ui.jsx';
+import { ReportDialog, ReviewDialog } from '../components/dialogs.jsx';
+import { PayForm } from '../components/pay-form.jsx';
+import { SlotGrid } from '../components/slots.jsx';
+import { Empty, Problem, Rating, useTitle } from '../components/ui.jsx';
 import { api, goToPayment, post } from '../lib/api.js';
 import { useUser } from '../lib/auth.js';
 import { addDays, day, hour, SPORTS, stamp, taka, today } from '../lib/format.js';
-
-const PARTS = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]];
-const TAKEN = { booked: 'Booked', tournament: 'Tournament' };
 
 function Booking({ turf }) {
   const [params, setParams] = useSearchParams();
@@ -19,19 +19,15 @@ function Booking({ turf }) {
   const date = days.includes(params.get('day')) ? params.get('day') : days[0];
   const slots = useQuery({ queryKey: ['slots', turf.turf_id, date], queryFn: () => api(`/turfs/${turf.turf_id}/slots?day=${date}`), staleTime: 5000, refetchInterval: 30_000 });
   const slot = slots.data?.slots.find((s) => String(s.slot_id) === params.get('slot') && s.status === 'available');
-  const [coupon, setCoupon] = useState(''), [deal, setDeal] = useState(null), [advance, setAdvance] = useState('');
-  const total = deal?.total ?? turf.price_per_hour, least = Math.min(500, total), amount = advance === '' ? least : Number(advance);
   const pick = (d, s) => { setParams((p) => { p.set('day', d); s ? p.set('slot', s) : p.delete('slot'); return p; }, { replace: true, preventScrollReset: true }); book.reset(); };
-  const apply = useMutation({ mutationFn: () => post(`/turfs/${turf.turf_id}/coupon`, { code: coupon.trim() }), onSuccess: setDeal });
   const book = useMutation({
-    mutationFn: () => post('/bookings', { turf_id: turf.turf_id, slot_id: slot.slot_id, play_date: date, advance: amount, ...(deal && { coupon: deal.code }) }),
+    mutationFn: (body) => post('/bookings', { turf_id: turf.turf_id, slot_id: slot.slot_id, play_date: date, ...body }),
     onSuccess: (r) => goToPayment(r.redirect_url, navigate),
     onError: () => qc.invalidateQueries({ queryKey: ['slots', turf.turf_id] }),
   });
   const summary = useRef(null);
   // Bring the next step into view, which matters most on phones where it sits below a long list of times.
   const choose = (id) => { pick(date, id); setTimeout(() => summary.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };
-  const wrongAmount = !(amount >= least && amount <= total);
   const here = encodeURIComponent(`/turfs/${turf.turf_id}?${params}`);
   const free = slots.data?.slots.filter((s) => s.status === 'available').length;
 
@@ -47,63 +43,18 @@ function Booking({ turf }) {
       </div>
       <p className="mt-5 min-h-7 text-mist" role="status">{slots.isPending ? 'Checking free slots' : slots.data && `${free || 'No'} free ${free === 1 ? 'slot' : 'slots'} on ${day(date)}`}</p>
       {slots.error && <Problem error={slots.error} retry={slots.refetch} />}
-      {slots.isPending ? <div className="skeleton mt-3 h-64" /> : slots.data && PARTS.map(([name, from, to]) => {
-        const list = slots.data.slots.filter((s) => { const h = Number(s.start_time.slice(0, 2)); return s.status !== 'past' && h >= from && h < to; });
-        return list.length > 0 && (
-          <fieldset key={name} className="mt-4"><legend className="mb-2 font-semibold">{name}</legend>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{list.map((s) => (
-              <button key={s.slot_id} disabled={s.status !== 'available'} aria-pressed={slot?.slot_id === s.slot_id} onClick={() => choose(s.slot_id)} aria-label={`${hour(s.start_time)} to ${hour(s.end_time)}${TAKEN[s.status] ? `, ${TAKEN[s.status]}` : ''}`}
-                className="grid min-h-13 place-content-center rounded-xl border-[1.5px] border-turf bg-turf/20 text-center leading-tight font-semibold transition-colors hover:not-disabled:bg-turf/50 disabled:border-transparent disabled:bg-night-3/50 disabled:font-normal disabled:text-[#8ba094] aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-night">
-                {hour(s.start_time)}{TAKEN[s.status] && <span className="text-[0.82rem]">{TAKEN[s.status]}</span>}
-              </button>))}</div>
-          </fieldset>
-        );
-      })}
+      {slots.isPending ? <div className="skeleton mt-3 h-64" /> : slots.data && <SlotGrid slots={slots.data.slots} value={slot?.slot_id} onPick={choose} />}
       {slot && (
         <div ref={summary} className="mt-7 scroll-mb-6 border-t border-line pt-6">
           <p className="title text-2xl">{day(date, { weekday: 'long', day: 'numeric', month: 'long' })}, {hour(slot.start_time)} to {hour(slot.end_time)}</p>
           {!user ? <div className="mt-4"><p className="mb-4 text-mist">Log in to book this slot. We will bring you straight back here.</p><div className="grid gap-3 sm:grid-cols-2"><Link className="btn btn-main" to={`/login?next=${here}`}>Log in to book</Link><Link className="btn btn-line" to={`/signup?next=${here}`}>Create an account</Link></div></div>
             : user.role !== 'player' ? <p className="mt-3 text-mist">Bookings are made from player accounts. You are logged in as {user.role === 'owner' ? 'a turf owner' : 'an admin'}.</p>
-            : <form className="mt-4 grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!wrongAmount && !book.isPending) book.mutate(); }}>
-                <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-                  <Field label="Coupon (optional)" value={coupon} maxLength={30} autoCapitalize="characters" onChange={(e) => { setCoupon(e.target.value); setDeal(null); apply.reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (coupon.trim().length > 2) apply.mutate(); } }} />
-                  <button type="button" className="btn btn-line !min-h-[50px]" disabled={coupon.trim().length < 3 || apply.isPending || !!deal} onClick={() => apply.mutate()}>{deal ? 'Applied' : 'Apply'}</button>
-                </div>
-                {apply.error && <Problem error={apply.error} />}
-                <Field label="Pay now (৳)" type="number" inputMode="numeric" min={least} max={total} step="1" value={advance === '' ? least : advance} onChange={(e) => setAdvance(e.target.value)} error={wrongAmount && `Enter an amount from ${taka(least)} to ${taka(total)}.`} hint="An advance holds the slot. You pay the rest at the venue." />
-                <dl className="grid gap-1.5">
-                  {deal && <div className="flex justify-between text-lit"><dt>{deal.code}, {Number(deal.percentage)}% off</dt><dd>-{taka(deal.price - deal.total)}</dd></div>}
-                  <div className="flex justify-between"><dt>Total</dt><dd className="font-semibold">{taka(total)}</dd></div>
-                  <div className="flex justify-between text-mist"><dt>To pay at the venue</dt><dd>{taka(wrongAmount ? 0 : total - amount)}</dd></div>
-                </dl>
-                {book.error && <Problem error={book.error} />}
-                <button className="btn btn-main" disabled={book.isPending || wrongAmount}>{book.isPending ? 'Holding your slot' : `Pay ${wrongAmount ? '' : taka(amount)} and book`}</button>
-                <p className="text-[0.95rem] text-mist">Your slot is held for 15 minutes while you pay. If you cancel before the owner approves, the advance is refunded. After approval, the venue keeps it.</p>
-              </form>}
+            : <PayForm turfId={turf.turf_id} price={turf.price_per_hour} verb="and book" pending={book.isPending} error={book.error} onPay={(body) => book.mutate(body)}
+                note="Your slot is held for 15 minutes while you pay. If you cancel before the owner approves, the advance is refunded. After approval, the venue keeps it." />}
         </div>
       )}
     </section>
   );
-}
-
-function ReviewDialog({ turf, open, onClose }) {
-  const [rating, setRating] = useState(0), [comment, setComment] = useState('');
-  const qc = useQueryClient();
-  const send = useMutation({ mutationFn: () => post(`/turfs/${turf.turf_id}/reviews`, { rating, comment }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['turf'] }); qc.invalidateQueries({ queryKey: ['turfs'] }); onClose(); } });
-  return <Dialog open={open} onClose={onClose} title={`Review ${turf.name}`}><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
-    <StarPicker value={rating} onChange={setRating} /><Field label="Your review" as="textarea" required maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
-    <Problem error={send.error} /><button className="btn btn-main" disabled={!rating || !comment.trim() || send.isPending}>Post review</button></form></Dialog>;
-}
-
-function ReportDialog({ turf, open, onClose }) {
-  const [reason, setReason] = useState('');
-  const { user } = useUser();
-  const send = useMutation({ mutationFn: () => post(`/turfs/${turf.turf_id}/report`, { reason }) });
-  return <Dialog open={open} onClose={() => { onClose(); send.reset(); setReason(''); }} title="Report this turf">
-    {!user ? <><p className="mb-5 text-mist">Please log in first, so our team can follow up with you.</p><Link className="btn btn-main" to={`/login?next=/turfs/${turf.turf_id}`}>Log in</Link></>
-      : send.isSuccess ? <p role="status">Thank you. Our team will look into it.</p>
-      : <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}><Field label="What is wrong?" as="textarea" required minLength={5} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} /><Problem error={send.error} /><button className="btn btn-main" disabled={reason.trim().length < 5 || send.isPending}>Send report</button></form>}
-  </Dialog>;
 }
 
 export default function Turf() {
@@ -144,7 +95,8 @@ export default function Turf() {
         </div>
         <div className="order-1 min-w-0 lg:order-2"><div className="lg:sticky lg:top-24"><Booking key={turf.turf_id} turf={turf} /></div></div>
       </div>
-      <ReviewDialog turf={turf} open={dialog === 'review'} onClose={() => setDialog(null)} /><ReportDialog turf={turf} open={dialog === 'report'} onClose={() => setDialog(null)} />
+      <ReviewDialog name={turf.name} path={`/turfs/${turf.turf_id}/reviews`} open={dialog === 'review'} onClose={() => setDialog(null)} />
+      <ReportDialog title="Report this turf" path={`/turfs/${turf.turf_id}/report`} next={`/turfs/${turf.turf_id}`} open={dialog === 'report'} onClose={() => setDialog(null)} />
     </article>
   );
 }

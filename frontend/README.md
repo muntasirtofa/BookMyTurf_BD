@@ -1,6 +1,6 @@
 # Frontend
 
-The public website: React 19, Vite, Tailwind CSS 4, Motion, Lenis and Three.js.
+The public website and the player dashboard: React 19, Vite, Tailwind CSS 4, Motion, Lenis and Three.js.
 
 ## Try it without any setup
 
@@ -26,13 +26,15 @@ npm run dev
 | Folder | What it holds |
 | ------ | ------------- |
 | `src/pages` | One file per page or group of pages |
-| `src/components` | Shared parts: layout, cards, dialog, form fields, help assistant |
+| `src/pages/app` | The player dashboard at `/app`: feed, bookings, games, friends, chat, reviews, articles, account |
+| `src/components` | Shared parts: layout, cards, dialogs, payment form, notifications, help assistant |
 | `src/scene` | The 3D pitch on the home page |
 | `src/lib` | API calls, login state, dates and money |
 | `src/index.css` | Colours, fonts and shared styles |
 
 ## Good to know
 
+- Chat asks the server for new messages every 3 seconds while the page is visible, and the notification count every 30 seconds. Vercel functions cannot hold a connection open, so there is no live socket.
 - People who ask their device for less motion get a still pitch and a plain list of steps. Devices without 3D support get a photo.
 - The login session lives in a cookie that JavaScript cannot read. No secret belongs in this folder, because everything here is sent to the browser.
 - `src/fonts` has a tiny cut of Anek Bangla with only the letters the site uses. If you change the Bangla headline, use the full font instead.

@@ -4,6 +4,7 @@ import { useReducedMotion } from 'motion/react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { homeFor, useUser } from '../lib/auth.js';
+import { Bell } from './bell.jsx';
 import { Mark } from './ui.jsx';
 
 const Assistant = lazy(() => import('./assistant.jsx'));
@@ -44,7 +45,7 @@ function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <AccountButton className="hidden sm:inline-flex" />
+          <Bell /><AccountButton className="hidden sm:inline-flex" />
           <Link to="/turfs" className="btn btn-main btn-small hidden sm:inline-flex">Book now</Link>
           <button ref={button} className="-mr-2 grid size-12 place-items-center rounded-full lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
@@ -92,14 +93,14 @@ export function Layout() {
     if (type !== 'POP') { scrollTo({ top: 0, behavior: 'instant' }); lenis.current?.scrollTo(0, { immediate: true, force: true }); }
     document.getElementById('content')?.focus({ preventScroll: true });
   }, [pathname]);
-  const quiet = /^\/(login|signup|forgot|checkout|payment)/.test(pathname);
+  const quiet = /^\/(login|signup|forgot|checkout|payment)/.test(pathname), app = /^\/app(\/|$)/.test(pathname);
   return (
     <>
       <a href="#content" className="btn btn-main fixed top-3 left-3 z-50 -translate-y-24 focus:translate-y-0">Skip to content</a>
       <Header />
       <main id="content" tabIndex={-1} className="min-h-dvh outline-none"><Suspense fallback={<div className="min-h-dvh" />}><Outlet /></Suspense></main>
-      {!quiet && <Footer />}
-      {late && !quiet && <div className={/^\/turfs\/\d/.test(pathname) ? 'max-sm:hidden' : ''}><Suspense><Assistant /></Suspense></div>}
+      {!quiet && !app && <Footer />}
+      {late && !quiet && !pathname.startsWith('/app/chat') && <div className={/^\/(turfs\/\d|app)/.test(pathname) ? 'max-lg:hidden' : ''}><Suspense><Assistant /></Suspense></div>}
     </>
   );
 }

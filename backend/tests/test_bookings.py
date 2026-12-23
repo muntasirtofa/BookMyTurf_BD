@@ -1,10 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pytest
 from conftest import book, booking_of, in_days, inbox, pay, slot_at
 from fastapi.testclient import TestClient
 
-from app import payments
+from app import domain, payments
 from app.config import settings
 from app.main import app
 
@@ -249,3 +250,14 @@ def test_gateway_down_releases_the_slot(owner, new_user, gateway):
 def test_strange_callbacks(server, gateway):
     assert callback("success", tran_id="//evil.example", val_id="x").headers["location"] == "http://localhost:5173/app/bookings"
     assert callback("success").status_code == 303 and callback("ipn", tran_id="NOPE", val_id="x").status_code == 200
+
+
+def test_matches_played_counts_only_finished_matches(owner, new_user, sql):
+    p = new_user()
+    b = book(p, owner.turf, hour=23)
+    pay(p, b["redirect_url"].split("/")[-1])
+    played = lambda: p.ok("GET", "/me")["stats"]["matches_played"]
+    sql("update booking set status = 'confirmed', booking_code = 'PLAYED' where booking_id = %s", b["booking_id"])
+    assert played() == 0
+    sql("update booking set play_date = %s where booking_id = %s", domain.today() - timedelta(days=1), b["booking_id"])
+    assert played() == 1

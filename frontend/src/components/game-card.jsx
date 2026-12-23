@@ -19,10 +19,11 @@ export function GameCard({ kind, game: g, onOpen, link }) {
     <>
       <span className="grid w-16 flex-none content-start text-center sm:w-20"><span className="num text-5xl sm:text-6xl">{date}</span><span className="font-semibold text-mist">{month}</span></span>
       <span className="grid min-w-0 flex-1 gap-1">
-        <span className="title text-2xl transition-colors group-hover:text-lit sm:text-3xl">{g.name}</span>
+        {(g.is_creator || g.joined) && <span className="font-semibold text-lit">{g.is_creator ? 'You are organising' : 'You are in'}</span>}
+        <span className="title text-2xl wrap-anywhere transition-colors group-hover:text-lit sm:text-3xl">{g.name}</span>
         <span className="text-mist">{SPORTS[g.sport]} at {g.turf_name}, {hour(g.start_time)}</span>
         <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"><Places taken={taken} total={total} />
-          <span className="font-semibold">{g.status === 'confirmed' ? 'Confirmed' : left ? `${plural(left, cup ? 'team place' : 'place')} left` : 'Full'}</span></span>
+          <span className="font-semibold">{g.status === 'cancelled' ? 'Cancelled' : g.status === 'confirmed' ? 'Confirmed' : g.booking_status === 'pending' ? 'Waiting for approval' : left ? `${plural(left, cup ? 'team place' : 'place')} left` : 'Full'}</span></span>
         <span className="mt-1 text-[0.97rem]">{cup ? <>{taka(g.prize_pool)} prize, {taka(g.entry_fee)} per team</> : <>About {taka(Math.ceil(g.per_player_cost))} each</>}</span>
       </span>
     </>

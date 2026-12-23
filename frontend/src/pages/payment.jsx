@@ -38,7 +38,7 @@ export function Checkout() {
   const { tran } = useParams();
   const navigate = useNavigate(), qc = useQueryClient();
   const query = usePayment(tran);
-  const act = useMutation({ mutationFn: (outcome) => post(`/payments/${tran}/demo`, { outcome }), onSuccess: (p) => { qc.setQueryData(['payment', tran], p); for (const k of ['slots', 'events', 'tournaments']) qc.invalidateQueries({ queryKey: [k] }); navigate(`/payment/${tran}`, { replace: true }); } });
+  const act = useMutation({ mutationFn: (outcome) => post(`/payments/${tran}/demo`, { outcome }), onSuccess: (p) => { qc.setQueryData(['payment', tran], p); for (const k of ['slots', 'events', 'tournaments', 'bookings', 'teams']) qc.invalidateQueries({ queryKey: [k] }); navigate(`/payment/${tran}`, { replace: true }); } });
   return <Gate query={query} back={`/checkout/${tran}`}>{(p) => p.status !== 'initiated' ? <Navigate to={`/payment/${tran}`} replace /> : (
     <div className="wrap max-w-2xl! pt-28 pb-20"><h1 className="display text-[clamp(3rem,8vw,5rem)]">Pay the advance</h1>
       <p className="mt-4 mb-6 rounded-xl bg-amber px-4 py-3 font-medium text-night">This is a demo checkout. No real money moves, so please do not enter card details anywhere.</p>

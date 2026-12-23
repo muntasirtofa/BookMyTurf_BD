@@ -83,7 +83,7 @@ export function Empty({ title, children, action }) {
   );
 }
 
-export function Dialog({ open, onClose, title, children }) {
+export function Dialog({ open, onClose, title, side, children }) {
   const ref = useRef(null);
   const id = useId();
   useEffect(() => {
@@ -93,7 +93,7 @@ export function Dialog({ open, onClose, title, children }) {
     return () => { document.documentElement.style.overflow = ''; };
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={id} data-lenis-prevent onClose={onClose} onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className={side ? 'side' : undefined} aria-labelledby={id} data-lenis-prevent onClose={onClose} onMouseDown={(e) => e.target === ref.current && ref.current.close()}>
       {open && (
         <div className="p-6 sm:p-8">
           <div className="mb-5 flex items-start justify-between gap-4">
@@ -105,6 +105,14 @@ export function Dialog({ open, onClose, title, children }) {
       )}
     </dialog>
   );
+}
+
+/** Initials on a disc, coloured the same way for the same person every time. */
+const DISCS = ['#1a7a3a', '#7a5a12', '#23607a', '#7a3a2a', '#4a5f1c', '#5c4580'];
+export function Avatar({ id, name, className = 'size-12 text-xl' }) {
+  const words = name.trim().split(/\s+/);
+  const letters = [words[0], words.length > 1 && words.at(-1)].filter(Boolean).map((w) => [...w][0]).join('').toUpperCase();
+  return <span aria-hidden="true" className={`num grid flex-none place-items-center rounded-full pt-0.5 text-white ${className}`} style={{ background: DISCS[id % DISCS.length] }}>{letters}</span>;
 }
 
 export function PageHead({ title, children, aside }) {
