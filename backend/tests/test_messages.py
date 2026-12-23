@@ -8,7 +8,7 @@ import pytest
 
 from app import mail
 from app.config import settings
-from conftest import PASSWORD, book, in_days, inbox, pay, slot_at
+from conftest import code_for, PASSWORD, book, in_days, inbox, pay, slot_at
 
 
 def to(outbox, person):
@@ -22,7 +22,7 @@ def body_of(c):
 
 def test_booking_messages_reach_both_sides(owner, new_user, outbox):
     p = new_user()
-    assert to(outbox, p) == ["Welcome to BookMyTurf BD"]
+    assert to(outbox, p) == ["Confirm your email address", "Welcome to BookMyTurf BD"]
     b = book(p, owner.turf)
     assert to(outbox, owner) == []                     # not paid yet, so nothing to tell
     pay(p, b["tran_id"])
@@ -93,37 +93,43 @@ def test_booking_emails_can_be_switched_off(owner, new_user, outbox):
 def test_security_emails(new_user, outbox):
     u = new_user()
     old = u.email
-    u.ok("PATCH", "/me", **{**body_of(u), "email": "moved-" + old}, current_password=PASSWORD, new_password="another one 22")
-    assert (old, "Your email address was changed") in [m[:2] for m in outbox] and ("moved-" + old, "Your password was changed") in [m[:2] for m in outbox]
+    r = u.ok("PATCH", "/me", **{**body_of(u), "email": "moved-" + old}, current_password=PASSWORD, new_password="another one 22")
+    subjects = lambda: [m[:2] for m in outbox]
+    assert (old, "Your password was changed") in subjects() and (old, "Your email address was changed") not in subjects()   # nothing has moved yet
+    u.ok("POST", "/me/email", token=r["confirm"], otp=code_for("moved-" + old))
+    assert (old, "Your email address was changed") in subjects()
 
 
 def test_failed_emails_are_tried_again(new_user, outbox, monkeypatch, sql):
-    works = mail.connect
+    works, u = mail.connect, new_user()
+    outbox.clear()
 
     def down():
         raise ConnectionRefusedError
     monkeypatch.setattr(mail, "connect", down)
-    u = new_user()                                      # signing up still works
+    u.ok("PATCH", "/me", **body_of(u), current_password=PASSWORD, new_password="another one 11")   # still works
     assert not outbox and sql("select attempts from email_queue")[0]["attempts"] == 1
     monkeypatch.setattr(mail, "connect", works)
     u.ok("GET", "/me/badges")
     assert not outbox                                   # waits before the next try
     sql("update email_queue set send_after = now()")
     u.ok("GET", "/me/badges")
-    assert to(outbox, u) == ["Welcome to BookMyTurf BD"] and not sql("select 1 from email_queue")
+    assert to(outbox, u) == ["Your password was changed"] and not sql("select 1 from email_queue")
     monkeypatch.setattr(mail, "connect", down)
-    u.ok("PATCH", "/me", **body_of(u), current_password=PASSWORD, new_password="another one 22")
+    u.ok("PATCH", "/me", **body_of(u), current_password="another one 11", new_password="another one 22")
     for _ in range(5):
         sql("update email_queue set send_after = now()")
         u.ok("GET", "/me/badges")
     assert not sql("select 1 from email_queue")         # given up after five tries
 
 
-def test_made_up_addresses_are_never_mailed(monkeypatch, new_user, sql):
+def test_made_up_addresses_are_never_mailed(monkeypatch, new_user, guest, sql):
+    u = new_user()
     monkeypatch.setattr(settings, "smtp_user", "x@gmail.com")
     monkeypatch.setattr(settings, "smtp_password", "x")
     monkeypatch.setattr(mail, "connect", lambda: pytest.fail("tried to send"))
-    new_user()
+    u.ok("PATCH", "/me", **body_of(u), current_password=PASSWORD, new_password="another one 22")
+    guest.ok("POST", "/auth/forgot", email=u.email)
     assert not sql("select 1 from email_queue") and mail.reachable("someone@gmail.com") and not mail.reachable("a@demo.bookmyturf.example")
 
 

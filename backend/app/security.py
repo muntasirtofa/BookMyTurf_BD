@@ -40,32 +40,33 @@ def check_password(password: str, stored: str | None) -> bool:
     return hmac.compare_digest(got, base64.b64decode(digest)) and stored is not None
 
 
-def _token_hash(token: str) -> str:
+def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def start_session(db: DB, request: Request, response: Response, user_id: int, role: str) -> None:
     token, days = secrets.token_urlsafe(32), SESSION_DAYS.get(role, 7)
-    db.run("delete from session where expires_at < now() or token_hash = %s", _token_hash(request.cookies.get(cookie_name(), "")))
+    db.run("delete from session where expires_at < now() or token_hash = %s", token_hash(request.cookies.get(cookie_name(), "")))
     db.run("insert into session (token_hash, user_id, expires_at) values (%s, %s, now() + make_interval(days => %s))",
-           _token_hash(token), user_id, days)
+           token_hash(token), user_id, days)
     response.set_cookie(cookie_name(), token, max_age=days * 86400, path="/",
                         httponly=True, secure=settings.secure_cookies, samesite="lax")
 
 
 def end_session(db: DB, request: Request, response: Response) -> None:
     if token := request.cookies.get(cookie_name()):
-        db.run("delete from session where token_hash = %s", _token_hash(token))
+        db.run("delete from session where token_hash = %s", token_hash(token))
     response.delete_cookie(cookie_name(), path="/", httponly=True, secure=settings.secure_cookies, samesite="lax")
 
 
 def end_other_sessions(db: DB, request: Request, user_id: int) -> None:
-    keep = _token_hash(request.cookies.get(cookie_name(), ""))
+    keep = token_hash(request.cookies.get(cookie_name(), ""))
     db.run("delete from session where user_id = %s and token_hash <> %s", user_id, keep)
 
 
 def void_reset_codes(db: DB, user_id: int) -> None:
     db.run("update password_reset set used_at = now() where user_id = %s and used_at is null", user_id)
+    db.run("delete from email_confirm where user_id = %s", user_id)   # and any email change that is still waiting
 
 
 def optional_user(request: Request, db: Database) -> dict | None:
@@ -74,7 +75,7 @@ def optional_user(request: Request, db: Database) -> dict | None:
         return None
     return db.one("""select u.user_id, u.name, u.email, u.role::text as role
                      from session s join users u using (user_id)
-                     where s.token_hash = %s and s.expires_at > now() and u.suspended_at is null""", _token_hash(token))
+                     where s.token_hash = %s and s.expires_at > now() and u.suspended_at is null""", token_hash(token))
 
 
 def current_user(user: Annotated[dict | None, Depends(optional_user, scope="function")]) -> dict:

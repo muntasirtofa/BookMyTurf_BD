@@ -1,5 +1,5 @@
 """Attacks on login, sessions and other people's data."""
-from conftest import PASSWORD, anonymous, book, booking_of, in_days, pay, slot_at
+from conftest import PASSWORD, anonymous, book, booking_of, code_for, in_days, pay, slot_at
 
 from app.main import app as api
 from app.routers import auth
@@ -21,7 +21,8 @@ def test_changing_email_locks_out_everyone_else(new_user, guest, outbox):
     outbox.clear()
     guest.ok("POST", "/auth/forgot", email=u.email)
     otp = next(m[2] for m in outbox if "reset code" in m[1]).split("Your code is ")[1][:6]
-    u.ok("PATCH", "/me", **{**profile(u), "email": f"new-{u.email}"}, current_password=PASSWORD)
+    r = u.ok("PATCH", "/me", **{**profile(u), "email": f"new-{u.email}"}, current_password=PASSWORD)
+    u.ok("POST", "/me/email", token=r["confirm"], otp=code_for(f"new-{u.email}"))
     thief.no(401, "GET", "/me")
     u.ok("GET", "/me")
     guest.no(400, "POST", "/auth/reset", email=f"new-{u.email}", otp=otp, new_password="code from the old inbox")

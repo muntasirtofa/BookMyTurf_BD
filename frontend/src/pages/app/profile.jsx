@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ConfirmCode } from '../../components/confirm-code.jsx';
 import { Avatar, Field, Problem, unplaced, useTitle } from '../../components/ui.jsx';
-import { api } from '../../lib/api.js';
+import { api, post } from '../../lib/api.js';
 import { SPORTS, stamp, taka } from '../../lib/format.js';
 import { Head, useLogout } from './shell.jsx';
 
@@ -20,34 +21,42 @@ const FIGURES = {
   admin: () => [],
 };
 const rated = (s) => (s.rating > 0 ? Number(s.rating).toFixed(1) : 'None yet');
+const refresh = (qc) => Promise.all(['me', 'session'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 function useSave(body, more) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => patch(body()), onSuccess: async () => { await Promise.all(['me', 'session'].map((k) => qc.invalidateQueries({ queryKey: [k] }))); more?.(); } });
+  return useMutation({ mutationFn: () => patch(body()), onSuccess: async (r) => { await refresh(qc); more?.(r); } });
 }
 
 function Details({ me }) {
+  const qc = useQueryClient(), [code, setCode] = useState(null), [moved, setMoved] = useState(false);
   const player = me.role === 'player', owner = me.role === 'owner';
   const [f, setF] = useState({ name: me.name, email: me.email, phone: me.phones[0] ?? '', phone2: me.phones[1] ?? '', gender: me.gender ?? '', favorite_sport: me.favorite_sport ?? '', business_name: me.business_name ?? '', email_updates: me.email_updates, current_password: '' });
   const newEmail = f.email.trim().toLowerCase() !== me.email;
-  const save = useSave(() => ({ name: f.name, email: f.email, email_updates: f.email_updates, phones: [f.phone, f.phone2].filter((p) => p.trim()), gender: f.gender || null, favorite_sport: f.favorite_sport || null, ...(owner && { business_name: f.business_name }), ...(newEmail && { current_password: f.current_password }) }), () => setF((o) => ({ ...o, current_password: '' })));
+  const save = useSave(() => ({ name: f.name, email: f.email, email_updates: f.email_updates, phones: [f.phone, f.phone2].filter((p) => p.trim()), gender: f.gender || null, favorite_sport: f.favorite_sport || null, ...(owner && { business_name: f.business_name }), ...(newEmail && { current_password: f.current_password }) }), (r) => { setF((o) => ({ ...o, current_password: '', ...(r.confirm && { email: me.email }) })); setMoved(false); setCode(r.confirm ? { token: r.confirm, email: f.email.trim().toLowerCase() } : null); });
   const errors = save.error?.fields ?? {};
   const bind = (k) => ({ value: f[k], error: errors[k], onChange: (e) => { save.reset(); setF({ ...f, [k]: e.target.value }); } });
   // The server reports phone problems by position in the list.
   const phoneError = (i) => errors[String(f.phone.trim() ? i : i - 1)] ?? (i === 0 ? errors.phones : undefined);
+  if (code) return (
+    <section className="grid content-start gap-5"><h2 className="title text-3xl">Confirm your new email</h2>
+      <p className="text-mist">We sent a 6-digit code to <strong className="text-chalk wrap-anywhere">{code.email}</strong>. Until you type it here, your account keeps using {me.email}. Everything else is saved.</p>
+      <ConfirmCode token={code.token} autoFocus button="Change my email" backLabel="Keep the old email" back={() => { save.reset(); setCode(null); }}
+        send={async (otp) => { await post('/me/email', { token: code.token, otp }); await refresh(qc); save.reset(); setF((o) => ({ ...o, email: code.email })); setMoved(true); setCode(null); }} /></section>
+  );
   return (
     <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <h2 className="title text-3xl">Your details</h2>
       {owner && <Field label="Business name" required minLength={2} maxLength={150} {...bind('business_name')} />}
       <Field label="Name" required minLength={2} maxLength={100} autoComplete="name" {...bind('name')} />
       <Field label="Email" type="email" required autoComplete="email" {...bind('email')} />
-      {newEmail && <Field label="Current password" type="password" required autoComplete="current-password" hint="Needed to change your email." {...bind('current_password')} />}
+      {newEmail && <Field label="Current password" type="password" required autoComplete="current-password" hint="Needed to change your email. We may send a code to the new address first." {...bind('current_password')} />}
       <div className="grid gap-5 sm:grid-cols-2"><Field label="Phone" type="tel" required={me.role !== 'admin'} autoComplete="tel" placeholder="01XXXXXXXXX" {...bind('phone')} error={phoneError(0)} /><Field label="Second phone (optional)" type="tel" placeholder="01XXXXXXXXX" {...bind('phone2')} error={phoneError(1)} /></div>
       {player && <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Favourite sport" as="select" {...bind('favorite_sport')}><option value="">None chosen</option>{Object.entries(SPORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Field>
         <Field label="Gender" as="select" {...bind('gender')}><option value="">Prefer not to say</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Field></div>}
       <label className="flex min-h-11 cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 size-5 flex-none accent-amber" checked={f.email_updates} onChange={() => { save.reset(); setF({ ...f, email_updates: !f.email_updates }); }} /><span><span className="font-semibold">Email me about my bookings and matches</span><span className="block text-[0.95rem] text-mist">Booking codes, password resets and warnings are always emailed. Everything also shows up under the bell.</span></span></label>
       <Problem error={unplaced(save.error, { ...f, phones: 1, 0: 1, 1: 1 })} />
-      <div className="flex items-center gap-4"><button className="btn btn-main" disabled={save.isPending}>{save.isPending ? 'Saving' : 'Save changes'}</button>{save.isSuccess && <p role="status" className="font-semibold text-lit">Saved</p>}</div>
+      <div className="flex items-center gap-4"><button className="btn btn-main" disabled={save.isPending}>{save.isPending ? 'Saving' : 'Save changes'}</button>{save.isSuccess && <p role="status" className="font-semibold text-lit">Saved</p>}{moved && !save.isSuccess && <p role="status" className="font-semibold text-lit">Your email is changed</p>}</div>
     </form>
   );
 }

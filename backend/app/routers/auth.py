@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import Field
 
-from .. import mail
+from .. import confirm, mail
 from ..config import settings
 from ..db import DB, Database
 from ..errors import fail
@@ -38,6 +38,14 @@ class Forgot(Input):
     email: Email
 
 
+class Resend(Input):
+    token: Annotated[str, Field(min_length=20, max_length=100)]
+
+
+class Confirm(Resend):
+    otp: Annotated[str, Field(pattern=r"^[0-9]{6}$")]
+
+
 class Otp(Forgot):
     otp: Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 
@@ -47,22 +55,45 @@ class Reset(Otp):
 
 
 @router.post("/signup", status_code=201)
-def signup(body: SignUp, request: Request, response: Response, db: Database):
+def signup(body: SignUp, request: Request, response: Response, later: BackgroundTasks, db: Database):
+    """Without email set up there is no way to send a code, so the account is made straight away."""
     limit(db, f"signup:{client_ip(request)}", 10, 60)
     if body.role == "owner" and not body.business_name:
         fail(422, "Please enter your business name.")
-    name = f"{body.first_name} {body.last_name}"
+    if settings.email_enabled:
+        confirm.limit_address(db, body.email)
+    data = body.model_dump(exclude={"password"}) | {"password_hash": hash_password(body.password)}
+    if settings.email_enabled:
+        return {"confirm": confirm.ask(db, later, body.email, data=data), "email": body.email}
+    return _create(db, request, response, data)
+
+
+@router.post("/confirm", status_code=201)
+def confirm_signup(body: Confirm, request: Request, response: Response, db: Database):
+    limit(db, f"otp:{client_ip(request)}", 20, 15)
+    return _create(db, request, response, confirm.check(db, body.token, body.otp)["data"])
+
+
+@router.post("/resend")
+def resend(body: Resend, request: Request, later: BackgroundTasks, db: Database):
+    limit(db, f"otp:{client_ip(request)}", 20, 15)
+    confirm.again(db, later, body.token)
+    return {"ok": True}
+
+
+def _create(db: DB, request: Request, response: Response, d: dict) -> dict:
+    name, email, role = f"{d['first_name']} {d['last_name']}", d["email"], d["role"]
     uid = db.val("""insert into users (name, email, password_hash, role, gender, favorite_sport)
                     values (%s, %s, %s, %s, %s, (select sport_id from sport where name = %s)) returning user_id""",
-                 name, body.email, hash_password(body.password), body.role, body.gender, body.favorite_sport)
-    db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, body.phone)
-    if body.role == "owner":
-        db.run("insert into owner (owner_id, business_name) values (%s, %s)", uid, body.business_name)
-    start_session(db, request, response, uid, body.role)
-    hello = ("Your venue account is ready. Add your first turf with its hours and price, and players can book it straight away.", "/owner/turfs") if body.role == "owner" \
+                 name, email, d["password_hash"], role, d["gender"], d["favorite_sport"])
+    db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, d["phone"])
+    if role == "owner":
+        db.run("insert into owner (owner_id, business_name) values (%s, %s)", uid, d["business_name"])
+    start_session(db, request, response, uid, role)
+    hello = ("Your venue account is ready. Add your first turf with its hours and price, and players can book it straight away.", "/owner/turfs") if role == "owner" \
         else ("Your account is ready. Find a turf that is free when you want to play, book it, and bring your friends.", "/turfs")
-    mail.queue(db, body.email, name, "Welcome to BookMyTurf BD", *hello)
-    return {"user_id": uid, "name": name, "email": body.email, "role": body.role}
+    mail.queue(db, email, name, "Welcome to BookMyTurf BD", *hello)
+    return {"user_id": uid, "name": name, "email": email, "role": role}
 
 
 @router.post("/login")

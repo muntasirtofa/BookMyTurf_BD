@@ -62,9 +62,18 @@ def fresh_limits(sql):
     sql("delete from rate_limit; delete from email_queue")
 
 
+_latest = {"box": []}
+
+
+def code_for(email):
+    """The newest code sent to this address."""
+    body = next(m[2] for m in reversed(_latest["box"]) if m[0] == email and "Your code is " in m[2])
+    return body.split("Your code is ")[1][:6]
+
+
 @pytest.fixture
 def outbox(monkeypatch):
-    sent = []
+    sent = _latest["box"] = []
     monkeypatch.setattr(settings, "smtp_user", "test@example.com")
     monkeypatch.setattr(settings, "smtp_password", "x")
     monkeypatch.setattr(mail, "reachable", lambda address: True)
@@ -112,6 +121,8 @@ def new_user(server, sql):
         if role == "owner":
             body["business_name"] = f"Arena {n}"
         c.user = c.ok("POST", "/auth/signup", 201, **body)
+        if "confirm" in c.user:
+            c.user = c.ok("POST", "/auth/confirm", 201, token=c.user["confirm"], otp=code_for(body["email"]))
         c.id, c.email = c.user["user_id"], c.user["email"]
         sql("delete from rate_limit")
         return c

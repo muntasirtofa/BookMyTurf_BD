@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { ConfirmCode } from '../components/confirm-code.jsx';
 import { Field, Problem, unplaced, useTitle } from '../components/ui.jsx';
 import { pic } from '../lib/pictures.js';
 import { post, safeNext } from '../lib/api.js';
@@ -51,20 +52,34 @@ export function Login() {
   );
 }
 
+// Phones often reload this page while someone looks up the code in their mail app. The password is never kept.
+const WAITING = 'bmt-confirm';
+const waiting = () => { try { const w = JSON.parse(sessionStorage.getItem(WAITING)); return Date.now() - w.at < 30 * 60_000 ? w : null; } catch { return null; } };
+const keep = (w) => { try { w ? sessionStorage.setItem(WAITING, JSON.stringify(w)) : sessionStorage.removeItem(WAITING); } catch { /* private window */ } };
+
 export function Signup() {
   const [params, setParams] = useSearchParams();
   const owner = params.get('as') === 'owner', next = safeNext(params.get('next')), navigate = useNavigate();
   useTitle(owner ? 'List your turf' : 'Create an account');
-  const { user } = useUser(), { signup } = useAuthActions();
+  const { user } = useUser(), { signup, confirm } = useAuthActions();
+  const [code, setCode] = useState(waiting);
   const [f, bind] = useForm({ first_name: '', last_name: '', email: '', phone: '', gender: '', favorite_sport: '', business_name: '', password: '', again: '' });
   const go = useMutation({
     mutationFn: () => {
       const { again, business_name, gender, favorite_sport, ...body } = f;
       return signup({ ...body, role: owner ? 'owner' : 'player', ...(owner ? { business_name } : { gender: gender || null, favorite_sport: favorite_sport || null }) });
     },
-    onSuccess: (u) => navigate(next && !owner ? next : homeFor(u), { replace: true }),
+    onSuccess: (r) => { if (!r.confirm) { enter(r); return; } const w = { token: r.confirm, email: r.email, at: Date.now() }; keep(w); setCode(w); scrollTo(0, 0); },
   });
-  if (user && !go.isPending && !go.isSuccess) return <Navigate to={homeFor(user)} replace />;
+  const [done, setDone] = useState(false);
+  const enter = (u) => { setDone(true); keep(null); navigate(next && u.role === 'player' ? next : homeFor(u), { replace: true }); };
+  if (user && !go.isPending && !go.isSuccess && !done) return <Navigate to={homeFor(user)} replace />;
+  if (code) return (
+    <Frame title="Check your email" photo={owner ? '/img/sports-grill.webp' : '/img/training.webp'} intro={<>We sent a 6-digit code to <strong className="text-chalk wrap-anywhere">{code.email}</strong>. Type it here to open your account. It works for 30 minutes.</>}>
+      <ConfirmCode key={code.token} token={code.token} autoFocus button="Open my account" backLabel="Use another email" back={() => { keep(null); go.reset(); setCode(null); }}
+        send={async (otp) => enter(await confirm({ token: code.token, otp }))} />
+    </Frame>
+  );
   const err = go.error?.fields ?? {}, differ = f.again && f.again !== f.password;
   const role = (o) => setParams((p) => { o ? p.set('as', 'owner') : p.delete('as'); return p; }, { replace: true, preventScrollReset: true });
   return (

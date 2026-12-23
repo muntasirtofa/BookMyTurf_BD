@@ -52,7 +52,7 @@ def test_csrf_header_is_required(new_user):
 
 def test_every_private_route_needs_the_right_role(server, new_user, admin):
     """Walks the whole API, so a forgotten check on any route fails here."""
-    public = {("post", "/api/auth/signup"), ("post", "/api/auth/login"), ("post", "/api/auth/logout"), ("post", "/api/auth/forgot"),
+    public = {("post", "/api/auth/signup"), ("post", "/api/auth/login"), ("post", "/api/auth/logout"), ("post", "/api/auth/forgot"), ("post", "/api/auth/confirm"), ("post", "/api/auth/resend"),
               ("post", "/api/auth/verify-otp"), ("post", "/api/auth/reset"), ("post", "/api/contact"), ("get", "/api/health"), ("get", "/api/tick"),
               ("get", "/api/me/session"), ("get", "/api/turfs"), ("get", "/api/turfs/{turf_id}"), ("get", "/api/turfs/{turf_id}/slots"),
               ("get", "/api/events"), ("get", "/api/events/{event_id}"), ("get", "/api/tournaments"), ("get", "/api/tournaments/{tournament_id}"),

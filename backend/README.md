@@ -52,6 +52,7 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 | `app/domain.py` | Shared booking rules: free slots, slot prices, coupons, expiry, notifications |
 | `app/payments.py` | SSLCommerz and the demo checkout |
 | `app/mail.py` | Emails and their queue |
+| `app/confirm.py` | Codes that prove an email address is yours |
 | `app/security.py` | Passwords, sessions, roles and rate limits |
 | `manage.py` | Setup commands |
 
@@ -67,7 +68,8 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 - Splitting the cost only records who owes what. Friends pay the person who booked directly.
 - Owners can check a player in only on the day of the match.
 - Suspending an account ends its sessions and hides an owner's turfs. Bookings already made stay.
-- Emails are saved in a queue together with the change they are about, sent right after the reply, and tried up to five times. Reset codes are the exception: they are sent directly and never stored.
+- With email on, an account is only created once the 6-digit code sent to its address is typed in, and a changed address works the same way. Signing up with an address that is taken looks the same on screen; its owner gets an email. With email off (the demo), both happen straight away.
+- Emails are saved in a queue together with the change they are about, sent right after the reply, and tried up to five times. Codes are the exception: they are sent directly and never stored.
 - People can switch booking emails off on their account page. Booking codes, security notices and messages from admins are always sent. Addresses ending in `.example` or `.test` are never mailed.
 - Alerts, reminders and emails waiting for another try go out while anyone has the site open. `GET /api/tick` does the same for a scheduler.
 - Passwords are hashed with scrypt, session tokens are stored as hashes, and login, sign-up and reset attempts are limited. One account accepts at most 60 login attempts an hour, wherever they come from.

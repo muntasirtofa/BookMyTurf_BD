@@ -67,6 +67,9 @@ def check() -> None:
         if not db.val("select to_regclass('public.email_queue') is not null"):
             print("Migration 0005 has not been applied yet.")
             return
+        if not db.val("select to_regclass('public.email_confirm') is not null"):
+            print("Migration 0006 has not been applied yet.")
+            return
     from app.config import settings
     print("Email is on." if settings.email_enabled else "Email is off. Turn it on with:  python backend/manage.py email-setup")
 

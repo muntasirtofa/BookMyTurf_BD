@@ -1,16 +1,17 @@
 """The logged-in person's own profile, stats and notifications."""
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import Field
 
-from .. import mail
-from ..db import Database
+from .. import confirm, mail
+from ..config import settings
+from ..db import DB, Database
 from ..domain import now, sweep, today
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
 from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit, void_reset_codes
-from .auth import Sport, password_changed
+from .auth import Confirm, Sport, password_changed
 
 router = APIRouter(prefix="/me", tags=["account"])
 
@@ -61,32 +62,53 @@ def me(user: User, db: Database):
     return profile
 
 
+def _email_changed(db: DB, request: Request, user: dict) -> None:
+    """Tells the old address, in case someone else did this, and logs out every other device."""
+    mail.queue(db, user["email"], user["name"], "Your email address was changed", "The email address of your BookMyTurf BD account was just changed.\n\nIf this was not you, please contact us straight away.", "/contact")
+    end_other_sessions(db, request, user["user_id"])
+    void_reset_codes(db, user["user_id"])   # one sent to the old address must not open the account
+
+
+@router.post("/email")
+def confirm_email(body: Confirm, user: User, request: Request, db: Database):
+    """The second half of changing an email address: the code sent to the new one."""
+    limit(db, f"reauth:{user['user_id']}", 8, 15)
+    new = confirm.check(db, body.token, body.otp, user["user_id"])["email"]
+    db.run("update users set email = %s where user_id = %s", new, user["user_id"])
+    _email_changed(db, request, user)
+    return {"ok": True}
+
+
 @router.patch("")
-def update(body: Profile, user: User, request: Request, db: Database):
-    uid = user["user_id"]
+def update(body: Profile, user: User, request: Request, later: BackgroundTasks, db: Database):
+    uid, moving = user["user_id"], body.email != user["email"]
+    wait = moving and settings.email_enabled   # the old address stays until the new one is confirmed
     if not body.phones and user["role"] != "admin":
         fail(422, "Please keep at least one phone number.")
-    if body.new_password or body.email != user["email"]:
+    if body.new_password or moving:
         limit(db, f"reauth:{uid}", 8, 15)
         stored = db.val("select password_hash from users where user_id = %s", uid)
         if not body.current_password or not check_password(body.current_password, stored):
             fail(403, "Enter your current password to change your email or password.")
+        if wait:
+            confirm.limit_address(db, body.email)
     db.run("""update users set name = %s, email = %s, gender = %s, email_updates = coalesce(%s, email_updates),
               favorite_sport = (select sport_id from sport where name = %s) where user_id = %s""",
-           body.name, body.email, body.gender, body.email_updates, body.favorite_sport, uid)
-    if body.email != user["email"]:   # tell the old address, in case someone else did this
-        mail.queue(db, user["email"], user["name"], "Your email address was changed", "The email address of your BookMyTurf BD account was just changed.\n\nIf this was not you, please contact us straight away.", "/contact")
+           body.name, user["email"] if wait else body.email, body.gender, body.email_updates, body.favorite_sport, uid)
+    if moving and not wait:
+        _email_changed(db, request, user)
     if body.new_password:
         db.run("update users set password_hash = %s where user_id = %s", hash_password(body.new_password), uid)
-        password_changed(db, body.email, body.name)
-    if body.new_password or body.email != user["email"]:
         end_other_sessions(db, request, uid)
-        void_reset_codes(db, uid)   # one sent to the old address must not open the account
+        void_reset_codes(db, uid)
+        password_changed(db, user["email"] if wait else body.email, body.name)
     db.run("delete from user_phone where user_id = %s", uid)
     for phone in dict.fromkeys(body.phones):
         db.run("insert into user_phone (user_id, phone_number) values (%s, %s)", uid, phone)
     if user["role"] == "owner" and body.business_name:
         db.run("update owner set business_name = %s where owner_id = %s", body.business_name, uid)
+    if wait:
+        return {"ok": True, "confirm": confirm.ask(db, later, body.email, user_id=uid)}
     return {"ok": True}
 
 

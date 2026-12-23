@@ -11,7 +11,9 @@ export function useAuthActions() {
   const enter = (user) => { qc.clear(); qc.setQueryData(['session'], user); return user; };
   return {
     login: async (body) => enter(await post('/auth/login', body)),
-    signup: async (body) => enter(await post('/auth/signup', body)),
+    /** With email on, the answer holds a `confirm` token, and the account only exists after `confirm` below. */
+    signup: async (body) => { const r = await post('/auth/signup', body); return r.confirm ? r : enter(r); },
+    confirm: async (body) => enter(await post('/auth/confirm', body)),
     logout: async () => { await post('/auth/logout'); enter(null); },
   };
 }
