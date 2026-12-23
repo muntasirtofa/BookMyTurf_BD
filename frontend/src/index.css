@@ -1,0 +1,100 @@
+@import '@fontsource-variable/anek-bangla/standard.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import 'tailwindcss';
+
+/* Anek Bangla cut down to the taka sign and the closing headline, so pages do not load the whole 450 KB Bangla font. */
+@font-face { font-family: 'Taka'; src: url('./fonts/anek-bangla-subset.woff2') format('woff2-variations'); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; unicode-range: U+09F3; }
+@font-face { font-family: 'Chalo'; src: url('./fonts/anek-bangla-subset.woff2') format('woff2-variations'); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; }
+
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-night: #07100b;
+  --color-night-2: #0d1a13;
+  --color-night-3: #15271d;
+  --color-line: #274034;
+  --color-chalk: #eef3ec;
+  --color-mist: #a9bbb0;
+  --color-turf: #1a7a3a;
+  --color-turf-dark: #125a2a;
+  --color-lit: #46c46f;
+  --color-amber: #f5a623;
+  --color-bad: #ff8d7a;
+  --font-sans: 'Taka', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-display: 'Taka', 'Anek Bangla Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --ease-kick: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@layer base {
+  html { background: var(--color-night); color: var(--color-chalk); color-scheme: dark; scroll-padding-top: 96px; -webkit-tap-highlight-color: transparent; }
+  body { font-size: 1.0625rem; line-height: 1.6; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+  button, a, select, input[type='radio'], input[type='checkbox'], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-amber); outline-offset: 3px; border-radius: 4px; }
+  ::selection { background: var(--color-amber); color: var(--color-night); }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  img { max-width: 100%; }
+  html.lenis { height: auto; }
+  .lenis.lenis-stopped { overflow: clip; }
+}
+
+@layer components {
+  /* Condensed and heavy, like the numbers on a shirt. Anek Bangla also draws Bangla and the taka sign. */
+  .display { font-family: var(--font-display); font-weight: 780; font-stretch: 78%; line-height: 0.92; letter-spacing: -0.012em; }
+  .title { font-family: var(--font-display); font-weight: 700; font-stretch: 86%; line-height: 1.05; }
+  .num { font-family: var(--font-display); font-weight: 700; font-stretch: 84%; font-variant-numeric: tabular-nums; line-height: 1; }
+  .wrap { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: max(1.25rem, 4vw); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 48px; padding: 0.6rem 1.4rem; border-radius: 999px;
+    font-weight: 650; line-height: 1.2; text-align: center; transition: transform 0.35s var(--ease-kick), background-color 0.2s, color 0.2s, border-color 0.2s; }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.5; }
+  .btn svg { transition: transform 0.35s var(--ease-kick); }
+  .btn:hover svg.go { transform: translateX(4px); }
+  .btn-main { background: var(--color-amber); color: #1b1202; }
+  .btn-main:hover:not(:disabled) { background: #ffbc4a; }
+  .btn-line { border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); }
+  .btn-line:hover:not(:disabled) { border-color: currentColor; }
+  .btn-small { min-height: 44px; padding: 0.4rem 1rem; font-size: 0.95rem; }
+
+  .field { width: 100%; min-height: 50px; padding: 0.7rem 0.95rem; border-radius: 10px; background: var(--color-night-2); border: 1.5px solid var(--color-line);
+    color: var(--color-chalk); font-size: 1rem; transition: border-color 0.2s; }
+  .field:hover { border-color: #3b5e4c; }
+  .field:focus { outline: none; border-color: var(--color-lit); }
+  .field[aria-invalid='true'] { border-color: var(--color-bad); }
+  .field::placeholder { color: #7f9488; }
+  select.field { appearance: none; padding-right: 2.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9bbb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.95rem center; }
+
+  .chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0.35rem 1.05rem; border-radius: 999px; border: 1.5px solid var(--color-line); white-space: nowrap; font-weight: 600; font-size: 0.97rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+  .chip:hover { border-color: #4b7560; }
+  .chip[aria-pressed='true'], .chip[aria-current='page'], .chip[aria-selected='true'] { background: var(--color-chalk); border-color: var(--color-chalk); color: var(--color-night); }
+
+  .link { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+  .link:hover { text-decoration-color: currentColor; }
+
+  /* Mowed stripes */
+  .mown { background: repeating-linear-gradient(90deg, #1a7a3a 0 clamp(60px, 8vw, 120px), #17703500 clamp(60px, 8vw, 120px) clamp(120px, 16vw, 240px)), #15672f; }
+
+  .rail { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > * { scroll-snap-align: start; flex: none; }
+
+  .sport-row .word { font-stretch: 75%; transition: font-stretch 0.55s var(--ease-kick), color 0.25s; }
+  .sport-row:hover .word, .sport-row:focus-visible .word { font-stretch: 112%; color: var(--color-turf); }
+
+  .photo img, .photo > svg { transition: transform 0.9s var(--ease-kick); }
+  a:hover .photo img, a:hover .photo > svg { transform: scale(1.045); }
+
+  .skeleton { background: linear-gradient(90deg, #0d1a13 25%, #16291e 45%, #0d1a13 65%); background-size: 300% 100%; animation: shimmer 1.5s linear infinite; border-radius: 14px; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+  dialog { margin: auto; padding: 0; border: 0; color: inherit; background: var(--color-night-2); width: min(560px, calc(100vw - 2rem)); max-height: min(88dvh, 860px); border-radius: 20px; }
+  dialog::backdrop { background: rgb(2 6 4 / 0.78); }
+  dialog[open] { animation: rise 0.4s var(--ease-kick); }
+  @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

@@ -4,7 +4,7 @@ Find, compare and book football and cricket turfs in Dhaka. This is a full rebui
 
 | Layer    | Technology |
 | -------- | ---------- |
-| Frontend | React |
+| Frontend | React, Vite, Tailwind CSS, Three.js |
 | Backend  | Python, FastAPI |
 | Database | PostgreSQL on Supabase |
 | Hosting  | Vercel |
@@ -19,9 +19,9 @@ Find, compare and book football and cricket turfs in Dhaka. This is a full rebui
 
 - [x] 1. Database
 - [x] 2. FastAPI backend
-- [ ] 3. Public website
+- [x] 3. Public website
 - [ ] 4. Player dashboard
 - [ ] 5. Owner and admin panels
 - [ ] 6. Deployment
 
-More detail: [database](database/README.md) and [backend](backend/README.md).
+More detail: [database](database/README.md), [backend](backend/README.md) and [frontend](frontend/README.md).

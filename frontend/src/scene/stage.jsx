@@ -1,0 +1,41 @@
+import { useReducedMotion, useScroll, useMotionValueEvent } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+
+/** The 3D pitch, tied to how far `track` has been scrolled. Falls back to a photo without WebGL. */
+export function Stage({ track }) {
+  const canvas = useRef(null), scene = useRef(null);
+  const still = useReducedMotion();
+  const [state, setState] = useState('loading');
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  useMotionValueEvent(scrollYProgress, 'change', (v) => { if (!still) scene.current?.setProgress(v); });
+
+  useEffect(() => {
+    let gone = false, bad = false, cleanup = () => {};
+    const boot = async () => {
+      const { createPitch } = await import('./pitch.js');
+      if (gone) return;
+      const s = createPitch(canvas.current, { still, onFail: () => { bad = true; setState('failed'); } });
+      scene.current = s;
+      if (!still) s.setProgress(scrollYProgress.get());
+      const move = (e) => e.pointerType === 'mouse' && s.setPointer((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+      const size = new ResizeObserver(() => s.resize());
+      const seen = new IntersectionObserver(([e]) => (e.isIntersecting ? s.start() : s.stop()));
+      const lost = (e) => { e.preventDefault(); s.stop(); setState('failed'); };
+      size.observe(canvas.current); seen.observe(canvas.current);
+      canvas.current.addEventListener('webglcontextlost', lost);
+      addEventListener('pointermove', move, { passive: true });
+      const el = canvas.current;
+      cleanup = () => { size.disconnect(); seen.disconnect(); removeEventListener('pointermove', move); el.removeEventListener('webglcontextlost', lost); s.dispose(); scene.current = null; };
+      if (!bad) setState('ready');
+    };
+    boot().catch((e) => { console.warn('3D scene unavailable:', e.message); if (!gone) setState('failed'); });
+    return () => { gone = true; cleanup(); };
+  }, [still]);
+
+  return (
+    <div className="absolute inset-0 bg-[linear-gradient(#040907,#0f2218_55%,#0b2a16_56%,#07140c)]" aria-hidden="true">
+      {state === 'failed' ? <img src="/img/sports-grill.webp" alt="" className="size-full object-cover opacity-70" />
+        : <canvas ref={canvas} className={`size-full transition-opacity duration-1000 ${state === 'ready' ? 'opacity-100' : 'opacity-0'}`} />}
+    </div>
+  );
+}
