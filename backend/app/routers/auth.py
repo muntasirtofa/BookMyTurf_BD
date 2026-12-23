@@ -67,9 +67,12 @@ def login(body: Login, request: Request, response: Response, db: Database):
     ip = client_ip(request)
     limit(db, f"login-ip:{ip}", 40, 15)
     limit(db, f"login:{ip}:{body.email}", 8, 15)
-    user = db.one("select user_id, name, email, role::text as role, password_hash from users where email = %s", body.email)
+    user = db.one("select user_id, name, email, role::text as role, password_hash, suspended_at, suspend_reason from users where email = %s", body.email)
     if not check_password(body.password, user and user["password_hash"]):
         fail(401, "Wrong email or password.")
+    reason = user.pop("suspend_reason")
+    if user.pop("suspended_at"):
+        fail(403, f"This account is suspended. Reason: {reason or 'not given'} You can reach us from the Contact page.")
     del user["password_hash"]
     start_session(db, response, user["user_id"])
     return user

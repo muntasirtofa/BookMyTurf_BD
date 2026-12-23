@@ -12,7 +12,7 @@ from psycopg.errors import UniqueViolation
 
 from .config import settings
 from .db import DB
-from .domain import LIVE_REG, lock_turf_day, money, notify, tournament_on, when
+from .domain import LIVE_REG, blocked, lock_turf_day, money, notify, tournament_on, when
 from .errors import fail
 
 log = logging.getLogger("bookmyturf")
@@ -86,7 +86,7 @@ def close(db: DB, tran_id: str) -> None:
 def settle(db: DB, tran_id: str, val_id: str | None = None) -> None:
     """Marks a verified payment as received. Safe to call more than once."""
     p = db.one("select * from payment where tran_id = %s for update", tran_id)
-    if not p or p["status"] in ("completed", "refund_due"):
+    if not p or p["status"] in ("completed", "refund_due", "refunded"):
         return
     ok = _settle_booking(db, p) if p["booking_id"] else _settle_registration(db, p)
     db.run("update payment set status = %s::payment_status, val_id = %s, completed_at = now() where payment_id = %s",
@@ -100,7 +100,7 @@ def _settle_booking(db: DB, p: dict) -> bool:
     ok = b["status"] in ("awaiting_payment", "reserved")
     if b["status"] == "expired":   # paid just after the hold ran out: keep it if the slot is still free
         lock_turf_day(db, b["turf_id"], b["play_date"])
-        ok = not tournament_on(db, b["turf_id"], b["play_date"])
+        ok = not tournament_on(db, b["turf_id"], b["play_date"]) and not blocked(db, b["slot_id"], b["play_date"])
     if ok:
         try:
             with db.savepoint():

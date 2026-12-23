@@ -61,6 +61,8 @@ def check() -> None:
         print(f"Connected as {db.val('select current_user')}. {db.val('select count(*) from turf')} turfs found.")
         if not db.val("select 1 from information_schema.columns where table_name = 'tournament' and column_name = 'cancelled_at'"):
             print("Migration 0003 has not been applied yet.")
+        if not db.val("select to_regclass('public.admin_log') is not null"):
+            print("Migration 0004 has not been applied yet.")
 
 
 def ask_password() -> str:

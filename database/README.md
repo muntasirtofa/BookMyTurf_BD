@@ -7,10 +7,20 @@ PostgreSQL 17 on Supabase.
 | `migrations/0001_schema.sql` | Tables, constraints, indexes and the `turf_card` view |
 | `migrations/0002_security.sql` | Access rules |
 | `migrations/0003_tournament_cancel.sql` | Tournaments can be cancelled without losing their records |
+| `migrations/0004_features.sql` | Slot prices, closed slots, saved turfs, slot alerts, cost splitting, check-in, review replies, suspensions, announcements and the admin log |
 | `seed.sql` | Sports, 9 turfs, slots, coupons, demo events and articles |
+| `demo-history.sql` | Optional: 40 invented players with six months of bookings, so the charts have something to show |
 | `tests/` | Runs all of the above on a throwaway local PostgreSQL and checks the rules |
 
-To set up a new database, run the files in that order. To test:
+To set up a new database, run the migrations in order, then `seed.sql`.
+
+`demo-history.sql` is made-up data for trying things out and for presentations. `npm run demo` in `frontend` loads it. To take it out of a database again:
+
+```sql
+delete from users where email like '%@demo.bookmyturf.example';
+```
+
+Most of the pictures in `seed.sql` are examples, not photos of the venue, and the site says so under them. To test:
 
 ```
 cd database/tests

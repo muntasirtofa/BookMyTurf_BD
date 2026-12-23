@@ -18,7 +18,7 @@ const Blog = page(() => import('./pages/blog.jsx')), Article = page(() => import
 const Login = page(auth, 'Login'), Signup = page(auth, 'Signup'), Forgot = page(auth, 'Forgot');
 const About = page(info, 'About'), Services = page(info, 'Services'), Contact = page(info, 'Contact'), Missing = page(info, 'Missing');
 const Checkout = page(pay, 'Checkout'), Result = page(pay, 'Result');
-const Shell = page(() => import('./pages/app/shell.jsx')), Feed = page(() => import('./pages/app/feed.jsx')), CreateGame = page(() => import('./pages/app/create.jsx')), Bookings = page(() => import('./pages/app/bookings.jsx'));
+const Shell = page(() => import('./pages/app/shell.jsx')), Feed = page(() => import('./pages/app/feed.jsx')), CreateGame = page(() => import('./pages/app/create.jsx')), Bookings = page(() => import('./pages/app/bookings.jsx')), Card = page(() => import('./pages/app/card.jsx'));
 const Friends = page(() => import('./pages/app/friends.jsx')), Chat = page(() => import('./pages/app/chat.jsx')), Reviews = page(() => import('./pages/app/reviews.jsx')), Posts = page(() => import('./pages/app/posts.jsx')), Profile = page(() => import('./pages/app/profile.jsx'));
 const owner = import.meta.glob('./pages/owner/*.jsx'), admin = import.meta.glob('./pages/admin/*.jsx');
 const panel = (path, files, dir, first, names) => {
@@ -47,10 +47,10 @@ const router = createBrowserRouter([{
     { path: '/checkout/:tran', element: <Checkout /> }, { path: '/payment/:tran', element: <Result /> },
     { path: '/app', element: <Shell />, children: [
       { index: true, element: <Navigate to="feed" replace /> }, { path: 'feed', element: <Feed /> }, { path: 'create', element: <CreateGame /> }, { path: 'bookings', element: <Bookings /> },
-      { path: 'friends', element: <Friends /> }, { path: 'chat', element: <Chat /> }, { path: 'reviews', element: <Reviews /> }, { path: 'posts', element: <Posts /> }, { path: 'account', element: <Profile /> }, { path: '*', element: <Navigate to="/app/feed" replace /> },
+      { path: 'card', element: <Card /> }, { path: 'friends', element: <Friends /> }, { path: 'chat', element: <Chat /> }, { path: 'reviews', element: <Reviews /> }, { path: 'posts', element: <Posts /> }, { path: 'account', element: <Profile /> }, { path: '*', element: <Navigate to="/app/feed" replace /> },
     ] },
     panel('/owner', owner, 'owner', 'bookings', ['bookings', 'calendar', 'turfs', 'money', 'tournaments', 'coupons', 'customers', 'stats']),
-    panel('/admin', admin, 'admin', 'content', ['content', 'users', 'reports', 'messages']),
+    panel('/admin', admin, 'admin', 'overview', ['overview', 'content', 'users', 'reports', 'messages', 'announcements', 'log']),
     { path: '*', element: <Missing /> },
   ],
 }]);

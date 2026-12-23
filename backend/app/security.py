@@ -70,7 +70,7 @@ def optional_user(request: Request, db: Database) -> dict | None:
         return None
     return db.one("""select u.user_id, u.name, u.email, u.role::text as role
                      from session s join users u using (user_id)
-                     where s.token_hash = %s and s.expires_at > now()""", _token_hash(token))
+                     where s.token_hash = %s and s.expires_at > now() and u.suspended_at is null""", _token_hash(token))
 
 
 def current_user(user: Annotated[dict | None, Depends(optional_user, scope="function")]) -> dict:

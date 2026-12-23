@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 const TOPICS = [
+  [['split', 'share the cost', 'divide'], 'Open your bookings and press "Split the cost". Pick the friends who play, and each of them sees their share.', '/app/bookings', 'My bookings'],
+  [['pass', 'qr', 'check in', 'gate'], 'Once the owner approves, your booking has a match pass with a QR code. Show it at the gate and the venue checks you in.', '/app/bookings', 'My bookings'],
+  [['alert', 'watch', 'taken', 'fully booked', 'already booked'], 'On the turf page, press the slot you wanted. If it opens up, you get a notification straight away.', '/turfs', 'Search turfs'],
+  [['free now', 'free tonight', 'tonight', 'last minute', 'available'], 'Choose a day and time at the top of the Turfs page to see every turf that is free then. Some venues cut the price of slots that are still free shortly before they start.', '/turfs', 'Find a free turf'],
+  [['badge', 'level', 'streak', 'points', 'player card'], 'Every match you play adds points to your player card, along with badges and weekly streaks.', '/app/card', 'My player card'],
   [['cancel', 'refund', 'money back'], 'You can cancel from your bookings before the match starts. If the owner has not approved yet, your advance is marked for refund. After approval, the venue keeps the advance.'],
   [['coupon', 'discount', 'promo', 'voucher'], 'Turf owners set the coupons. Type the code while you book and the total drops straight away. Each player can use a code once.'],
   [['code', 'verification'], 'When the owner approves your booking you get a 6-character code. Show it at the turf when you pay the rest.'],

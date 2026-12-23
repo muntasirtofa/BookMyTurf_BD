@@ -40,8 +40,8 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 | Path | Purpose |
 | ---- | ------- |
 | `app/main.py` | The app and its request guard |
-| `app/routers/` | One file per area: auth, account, turfs, bookings, events, tournaments, payments, community, owner, admin |
-| `app/domain.py` | Shared booking rules: free slots, coupons, expiry, notifications |
+| `app/routers/` | One file per area: auth, account, turfs, bookings, players, events, tournaments, payments, community, owner, admin, analytics |
+| `app/domain.py` | Shared booking rules: free slots, slot prices, coupons, expiry, notifications |
 | `app/payments.py` | SSLCommerz and the demo checkout |
 | `app/security.py` | Passwords, sessions, roles and rate limits |
 | `manage.py` | Setup commands |
@@ -53,4 +53,9 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 - A player who cancels before the owner approves is due a refund. After approval, the venue keeps the advance.
 - "Refund due" is a record for the owner to act on. The app does not send money back by itself.
 - Events must fill up at least 5 days before the match, and the creator has 24 hours to pay once full. Otherwise the event is cancelled and the slot is freed.
+- A slot's price can differ from the turf's normal price: owners can set a busy-hours price and a last-minute discount, which starts 6 hours before the slot. If the price changed while the player was looking, the booking is refused and the new price is shown.
+- A player waiting for a taken slot is told as soon as it is free again, whatever freed it.
+- Splitting the cost only records who owes what. Friends pay the person who booked directly.
+- Owners can check a player in only on the day of the match.
+- Suspending an account ends its sessions and hides an owner's turfs. Bookings already made stay.
 - Passwords are hashed with scrypt, session tokens are stored as hashes, and login, sign-up and reset attempts are limited.

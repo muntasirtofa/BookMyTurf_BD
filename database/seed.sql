@@ -33,9 +33,20 @@ begin
     (o3, 'BSC Futsal Ground', 'N Block, Dhaka', 2600, 'Fast futsal on a compact court. Do, dare, done!'),
     (o3, 'Pickle Ball', 'China Project, Dhaka', 3000, 'Football, cricket and box cricket in one friendly venue.');
 
-  insert into turf_image (turf_id, image_url)
-    select turf_id, case name when 'Sports Grill' then '/img/sports-grill.webp' else '/img/oxysports.webp' end
-    from turf where name in ('Sports Grill', 'Oxysports Arena');
+  -- Sports Grill and Oxysports Arena show the real venues. The others use example pictures until their owners add photos.
+  insert into turf_image (turf_id, image_url, position)
+    select t.turf_id, '/img/' || v.img || '.webp', v.pos
+    from (values
+      ('JAFF Arena & Academy', 'training', 0), ('JAFF Arena & Academy', 'sideline', 1), ('JAFF Arena & Academy', 'gear-flatlay', 2),
+      ('Sports Grill', 'sports-grill', 0), ('Sports Grill', 'under-the-roof', 1), ('Sports Grill', 'box-cricket', 2),
+      ('Turf Nation', 'sideline', 0), ('Turf Nation', 'ball-on-turf', 1), ('Turf Nation', 'ball-and-cones', 2),
+      ('Courtside', 'gear-flatlay', 0), ('Courtside', 'box-cricket', 1), ('Courtside', 'sideline', 2),
+      ('Dacca Turf', 'pitch-dusk', 0), ('Dacca Turf', 'ball-and-cones', 1), ('Dacca Turf', 'sideline', 2),
+      ('Oxysports Arena', 'oxysports', 0), ('Oxysports Arena', 'ball-on-turf', 1), ('Oxysports Arena', 'training', 2),
+      ('Dimensional Football Field', 'cricket', 0), ('Dimensional Football Field', 'pitch-dusk', 1), ('Dimensional Football Field', 'training', 2),
+      ('BSC Futsal Ground', 'ball-and-cones', 0), ('BSC Futsal Ground', 'sideline', 1), ('BSC Futsal Ground', 'ball-on-turf', 2),
+      ('Pickle Ball', 'box-cricket', 0), ('Pickle Ball', 'cricket', 1), ('Pickle Ball', 'pitch-dusk', 2)
+    ) v(turf, img, pos) join turf t on t.name = v.turf;
 
   insert into turf_sport (turf_id, sport_id)
     select t.turf_id, s.sport_id

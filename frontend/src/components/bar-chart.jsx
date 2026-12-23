@@ -21,13 +21,13 @@ export function BarChart({ data, format = String, label }) {
 }
 
 /** Lying bars with the value at the end, for a short ranked or ordered list. */
-export function BarList({ data, label }) {
+export function BarList({ data, label, format = String, wide }) {
   const top = Math.max(...data.map((d) => d.value), 1);
   return (
     <ul aria-label={label} className="grid gap-3">{data.map((d) => (
-      <li key={d.name} className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>{d.name}</span>
+      <li key={d.name} className={`grid items-center gap-3 ${wide ? 'grid-cols-[7rem_1fr_5rem]' : 'grid-cols-[4.5rem_1fr_2.5rem]'}`}><span>{d.name}</span>
         <span aria-hidden="true" className="h-4 border-l border-line"><span className="block h-full rounded-r-[4px] bg-lit" style={{ width: `${(d.value / top) * 100}%` }} /></span>
-        <span className="num text-xl">{d.value}</span></li>))}
+        <span className={`num text-xl ${wide ? 'text-right' : ''}`}>{format(d.value)}</span></li>))}
     </ul>
   );
 }

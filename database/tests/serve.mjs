@@ -1,5 +1,5 @@
 // Starts a throwaway PostgreSQL with the full schema and seed, for the backend tests and local work.
-// Usage: node serve.mjs [port]   Prints one JSON line when ready and stops when stdin closes.
+// Usage: node serve.mjs [port] [--history]   Prints one JSON line when ready and stops when stdin closes.
 import EmbeddedPostgres from 'embedded-postgres';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +19,7 @@ await db.connect();
 for (const f of fs.readdirSync(path.join(root, 'migrations')).sort())
   await db.query(fs.readFileSync(path.join(root, 'migrations', f), 'utf8'));
 await db.query(fs.readFileSync(path.join(root, 'seed.sql'), 'utf8'));
+if (process.argv.includes('--history')) await db.query(fs.readFileSync(path.join(root, 'demo-history.sql'), 'utf8'));
 await db.query("alter role bmt_api login password 'local-only'");
 await db.end();
 console.log(JSON.stringify({ api: `postgresql://bmt_api:local-only@localhost:${port}/postgres`, admin: `postgresql://postgres:postgres@localhost:${port}/postgres` }));

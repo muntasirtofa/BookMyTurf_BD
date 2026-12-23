@@ -32,6 +32,29 @@ class Turf(Input):
     sports: Annotated[list[Sport], Field(min_length=1, max_length=5)]
     hours: Annotated[list[Annotated[int, Field(ge=0, le=23)]], Field(min_length=1, max_length=24)]   # 18 = the 6 PM to 7 PM slot
     images: Annotated[list[ImageUrl], Field(max_length=8)] = []
+    peak_price: Annotated[Decimal, Field(gt=0, le=1_000_000, max_digits=9, decimal_places=2)] | None = None
+    peak_from: Annotated[int, Field(ge=0, le=23)] | None = None
+    peak_to: Annotated[int, Field(ge=1, le=24)] | None = None
+    peak_days: Annotated[list[Annotated[int, Field(ge=0, le=6)]], Field(max_length=7)] = []   # 0 = Sunday
+    last_minute_off: Annotated[int, Field(ge=0, le=50)] = 0
+
+    @model_validator(mode="after")
+    def whole_peak(self):
+        if self.peak_price is None:
+            self.peak_from = self.peak_to = None
+            self.peak_days = []
+        elif self.peak_from is None or self.peak_to is None or self.peak_from >= self.peak_to or not self.peak_days:
+            raise ValueError("Choose the days and hours for the busy-hours price.")
+        elif self.peak_price <= self.price_per_hour:
+            raise ValueError("The busy-hours price must be higher than the normal price.")
+        return self
+
+
+PRICING = "peak_price = %s, peak_from = %s, peak_to = %s, peak_days = %s::smallint[], last_minute_off = %s"
+
+
+def _pricing(b: Turf) -> tuple:
+    return b.peak_price, b.peak_from, b.peak_to, sorted(set(b.peak_days)), b.last_minute_off
 
 
 def _save_details(db: DB, turf_id: int, body: Turf) -> None:
@@ -58,6 +81,7 @@ def add_turf(body: Turf, user: Owner, db: Database):
     limit(db, f"turf:{user['user_id']}", 20, 60)
     turf_id = db.val("insert into turf (owner_id, name, location, price_per_hour, description) values (%s, %s, %s, %s, %s) returning turf_id",
                      user["user_id"], body.name, body.location, body.price_per_hour, body.description)
+    db.run(f"update turf set {PRICING} where turf_id = %s", *_pricing(body), turf_id)
     _save_details(db, turf_id, body)
     return {"turf_id": turf_id}
 
@@ -65,8 +89,8 @@ def add_turf(body: Turf, user: Owner, db: Database):
 @router.put("/turfs/{turf_id}")
 def edit_turf(turf_id: int, body: Turf, user: Owner, db: Database):
     _turf(db, user, turf_id)
-    db.run("update turf set name = %s, location = %s, price_per_hour = %s, description = %s where turf_id = %s",
-           body.name, body.location, body.price_per_hour, body.description, turf_id)
+    db.run(f"update turf set name = %s, location = %s, price_per_hour = %s, description = %s, {PRICING} where turf_id = %s",
+           body.name, body.location, body.price_per_hour, body.description, *_pricing(body), turf_id)
     _save_details(db, turf_id, body)
     return {"ok": True}
 
@@ -94,12 +118,14 @@ def bookings(user: Owner, db: Database, code: str = ""):
         select b.booking_id, b.play_date, s.start_time, s.end_time, b.total_price, b.status::text as status, b.booking_code, b.fully_paid,
                b.event_id, e.name as event_name, u.name as customer_name,
                (select phone_number from user_phone ph where ph.user_id = u.user_id order by phone_id limit 1) as customer_phone,
-               t.turf_id, t.name as turf_name, coalesce(p.paid, 0) as paid, coalesce(p.refund_due, 0) as refund_due
+               t.turf_id, t.name as turf_name, coalesce(p.paid, 0) as paid, coalesce(p.refund_due, 0) as refund_due, coalesce(p.refunded, 0) as refunded,
+               b.checked_in_at is not null as checked_in
         from booking b join slot s using (slot_id) join turf t on t.turf_id = b.turf_id join users u on u.user_id = b.user_id
         left join event e on e.event_id = b.event_id
-        left join lateral (select sum(amount) filter (where status = 'completed') as paid, sum(amount) filter (where status = 'refund_due') as refund_due
+        left join lateral (select sum(amount) filter (where status = 'completed') as paid, sum(amount) filter (where status = 'refund_due') as refund_due,
+                                  sum(amount) filter (where status = 'refunded') as refunded
                            from payment where booking_id = b.booking_id) p on true
-        where t.owner_id = %s and (b.status in ('pending', 'confirmed') or p.paid is not null or p.refund_due is not null)
+        where t.owner_id = %s and (b.status in ('pending', 'confirmed') or p.paid is not null or p.refund_due is not null or p.refunded is not null)
           and (%s = '' or b.booking_code = upper(%s))
         order by b.status = 'pending' desc, b.play_date desc, s.start_time desc limit 300""", user["user_id"], code.strip(), code.strip())
     for b in rows:
@@ -170,22 +196,69 @@ def collect(booking_id: int, body: Collect, user: Owner, db: Database):
     return {"collected": rest}
 
 
+@router.post("/bookings/{booking_id}/checkin")
+def check_in(booking_id: int, user: Owner, db: Database):
+    b = _booking(db, user, booking_id)
+    if b["status"] != "confirmed":
+        fail(409, "Only confirmed bookings can be checked in.")
+    if b["play_date"] != today():
+        fail(409, "Players can be checked in on match day.")
+    if b["checked_in_at"]:
+        fail(409, "These players are already checked in.")
+    db.run("update booking set checked_in_at = now() where booking_id = %s", booking_id)
+    return {"ok": True}
+
+
 @router.get("/calendar")
 def calendar(user: Owner, db: Database):
     """How busy each of the next 30 days is, across all turfs."""
     return db.all(f"""
         select d::date as day,
                (select count(*) from slot s join turf t using (turf_id) where t.owner_id = %s and t.is_active and s.is_active) as total,
-               (select count(*) from booking b join turf t using (turf_id) where t.owner_id = %s and b.play_date = d::date and {LIVE}) as booked,
+               (select count(*) from booking b join turf t using (turf_id) where t.owner_id = %s and b.play_date = d::date and {LIVE})
+               + (select count(*) from slot_block k join slot s using (slot_id) join turf t using (turf_id) where t.owner_id = %s and k.play_date = d::date and s.is_active) as booked,
                exists (select from tournament o join turf t using (turf_id) where t.owner_id = %s and o.play_date = d::date and o.cancelled_at is null) as tournament
         from generate_series(%s::date, %s::date, interval '1 day') d order by d""",
-        user["user_id"], user["user_id"], user["user_id"], today(), today() + timedelta(days=29))
+        *[user["user_id"]] * 4, today(), today() + timedelta(days=29))
 
 
 @router.get("/turfs/{turf_id}/slots")
 def slots(turf_id: int, day: date, user: Owner, db: Database):
     _turf(db, user, turf_id)
-    return day_slots(db, turf_id, day)
+    return day_slots(db, turf_id, day, for_owner=True)
+
+
+class Block(Input):
+    slot_ids: Annotated[list[int], Field(min_length=1, max_length=24)]
+    kind: Literal["phone", "closed"]
+    note: line(0, 200) = ""
+
+
+class Unblock(Input):
+    slot_ids: Annotated[list[int], Field(min_length=1, max_length=24)]
+
+
+@router.post("/turfs/{turf_id}/blocks", status_code=201)
+def block(turf_id: int, day: date, body: Block, user: Owner, db: Database):
+    """Takes slots off the website: a booking made by phone, or time the venue is closed."""
+    _turf(db, user, turf_id)
+    if not today() <= day <= today() + timedelta(days=60):
+        fail(422, "Please pick a date within the next 60 days.")
+    lock_turf_day(db, turf_id, day)
+    free = {s["slot_id"] for s in day_slots(db, turf_id, day, for_owner=True) if s["status"] in ("available", "phone", "closed")}
+    if not set(body.slot_ids) <= free:
+        fail(409, "One of those slots was just booked or has already started. Please check the calendar again.")
+    for slot_id in set(body.slot_ids):
+        db.run("""insert into slot_block (slot_id, play_date, kind, note) values (%s, %s, %s, %s)
+                  on conflict (slot_id, play_date) do update set kind = excluded.kind, note = excluded.note""", slot_id, day, body.kind, body.note)
+    return {"ok": True}
+
+
+@router.post("/turfs/{turf_id}/unblock")
+def unblock(turf_id: int, day: date, body: Unblock, user: Owner, db: Database):
+    _turf(db, user, turf_id)
+    n = db.run("delete from slot_block where play_date = %s and slot_id in (select slot_id from slot where turf_id = %s and slot_id = any(%s))", day, turf_id, body.slot_ids)
+    return {"opened": n}
 
 
 # ───────────── Money and statistics ─────────────
@@ -218,6 +291,62 @@ def payment_history(user: Owner, db: Database):
     return {"stats": stats | {"refunds_due": refunds}, "monthly": monthly, "recent": recent, "refunds": owed_to}
 
 
+@router.post("/payments/{payment_id}/refund")
+def refund(payment_id: int, body: Collect, user: Owner, db: Database):
+    """The owner has sent the money back and records how."""
+    p = db.one("""select p.payment_id, p.amount, p.status::text as status, coalesce(b.user_id, r.user_id) as user_id, coalesce(bt.name, o.name) as place
+                  from payment p left join booking b using (booking_id) left join turf bt on bt.turf_id = b.turf_id
+                  left join tournament_registration r on r.reg_id = p.reg_id left join tournament o on o.tournament_id = r.tournament_id
+                  where p.payment_id = %s and coalesce(bt.owner_id, o.creator_id) = %s for update of p""", payment_id, user["user_id"]) or fail(404, "Payment not found.")
+    if p["status"] != "refund_due":
+        fail(409, "This payment has no refund waiting.")
+    db.run("update payment set status = 'refunded', refunded_at = now(), refund_method = %s where payment_id = %s", body.method, payment_id)
+    how = {"cash": "in cash", "bkash": "by bKash", "nagad": "by Nagad", "rocket": "by Rocket", "card": "to your card"}[body.method]
+    notify(db, [p["user_id"]], "refund", f'{money(p["amount"])} for "{p["place"]}" was refunded {how}. Tell the venue if you have not received it.', "/app/bookings", user["user_id"])
+    return {"ok": True}
+
+
+@router.get("/export")
+def export(user: Owner, db: Database):
+    """The last 12 months of payments, for a spreadsheet."""
+    return db.all(f"""select to_char({_LOCAL}, 'YYYY-MM-DD HH24:MI') as paid_at, u.name as customer, coalesce(bt.name, ot.name) as turf, o.name as tournament,
+          coalesce(b.play_date, o.play_date) as match_date, p.purpose::text as purpose, p.method, p.amount {_INCOME}
+          and p.completed_at > now() - interval '1 year' order by p.completed_at desc limit 20000""", user["user_id"])
+
+
+@router.get("/insights")
+def insights(user: Owner, db: Database, turf_id: int | None = None):
+    """The last 90 days: which hours fill up, how many slots are used, and who comes back."""
+    if turf_id:
+        _turf(db, user, turf_id)
+    args, end = (user["user_id"], turf_id, turf_id), today()
+    start = end - timedelta(days=89)
+    mine = "t.owner_id = %s and t.is_active and (%s::bigint is null or t.turf_id = %s)"
+    out = {"heat": db.all(f"""
+        select x.dow, x.hour, count(*) as used from (
+          select extract(dow from b.play_date)::int as dow, extract(hour from s.start_time)::int as hour
+          from booking b join slot s using (slot_id) join turf t on t.turf_id = b.turf_id where {mine} and b.status in ('pending', 'confirmed') and b.play_date between %s and %s
+          union all
+          select extract(dow from k.play_date)::int, extract(hour from s.start_time)::int
+          from slot_block k join slot s using (slot_id) join turf t using (turf_id) where {mine} and k.kind = 'phone' and k.play_date between %s and %s
+        ) x group by 1, 2""", *args, start, end, *args, start, end)}
+    out["hours"] = [r["hour"] for r in db.all(f"select distinct extract(hour from s.start_time)::int as hour from slot s join turf t using (turf_id) where {mine} and s.is_active order by 1", *args)]
+    out |= db.one(f"""select count(*) filter (where b.status = 'confirmed') as matches,
+          count(*) filter (where b.status = 'cancelled' and exists (select from payment p where p.booking_id = b.booking_id and p.status <> 'failed' and p.status <> 'initiated')) as cancelled,
+          count(*) filter (where b.checked_in_at is not null) as checked_in
+        from booking b join turf t using (turf_id) where {mine} and b.play_date between %s and %s""", *args, start, end)
+    out |= db.one(f"""select count(*) as customers, count(*) filter (where n > 1) as returning_customers from (
+          select b.user_id, count(*) as n from booking b join turf t using (turf_id) where {mine} and b.status = 'confirmed' group by 1) x""", *args)
+    out |= db.one(f"""select count(*) as next_week, coalesce(sum(b.total_price), 0) as next_week_value from booking b join turf t using (turf_id)
+        where {mine} and b.status in ('pending', 'confirmed') and b.play_date between %s and %s""", *args, end, end + timedelta(days=6))
+    # Slots on offer since the turf was listed, or for the whole period if it is older.
+    offered = db.val(f"""select coalesce(sum(n * least(90, %s::date - (t.created_at at time zone 'Asia/Dhaka')::date + 1)), 0) from turf t
+        join lateral (select count(*) as n from slot s where s.turf_id = t.turf_id and s.is_active) x on true where {mine}""", end, *args)
+    used = sum(h["used"] for h in out["heat"])
+    out["occupancy"] = min(100, round(100 * used / offered)) if offered else 0
+    return out
+
+
 @router.get("/stats")
 def statistics(user: Owner, db: Database, turf_id: int | None = None):
     uid, day = user["user_id"], today()
@@ -235,9 +364,22 @@ def statistics(user: Owner, db: Database, turf_id: int | None = None):
                      where {mine} and b.status in ('pending', 'confirmed') group by 1) x on x.mm = m order by m""", day, day, *args)
     out["rating_distribution"] = db.all(f"""select g as stars, count(x.rating) as count from generate_series(1, 5) g
           left join (select r.rating from turf_review r join turf t using (turf_id) where {mine}) x on x.rating = g group by g order by g""", *args)
-    out["recent_reviews"] = db.all(f"""select r.rating, r.comment, r.created_at, u.name as user_name, t.name as turf_name
+    out["recent_reviews"] = db.all(f"""select r.review_id, r.rating, r.comment, r.created_at, r.owner_reply, u.name as user_name, t.name as turf_name
           from turf_review r join turf t using (turf_id) join users u on u.user_id = r.user_id where {mine} order by r.created_at desc limit 10""", *args)
     return out
+
+
+class Reply(Input):
+    reply: text(1, 1000)
+
+
+@router.put("/reviews/{review_id}/reply")
+def reply(review_id: int, body: Reply, user: Owner, db: Database):
+    r = db.one("""update turf_review r set owner_reply = %s, replied_at = now() from turf t
+                  where t.turf_id = r.turf_id and r.review_id = %s and t.owner_id = %s returning r.user_id, r.turf_id, t.name""",
+               body.reply, review_id, user["user_id"]) or fail(404, "Review not found.")
+    notify(db, [r["user_id"]], "review", f'"{r["name"]}" replied to your review.', f"/turfs/{r['turf_id']}", user["user_id"])
+    return {"ok": True}
 
 
 @router.get("/customers")
@@ -358,6 +500,7 @@ def _check_day(db: DB, user: dict, body: Tournament) -> int:
     _turf(db, user, body.turf_id)
     lock_turf_day(db, body.turf_id, body.play_date)
     n = db.val(f"select count(*) from booking b where b.turf_id = %s and b.play_date = %s and {LIVE}", body.turf_id, body.play_date)
+    n += db.val("select count(*) from slot_block k join slot s using (slot_id) where s.turf_id = %s and k.play_date = %s and k.kind = 'phone'", body.turf_id, body.play_date)
     if n:
         fail(409, f"This turf already has {n} booking(s) on that day. Pick another day or settle them first.")
     return db.val("select sport_id from sport where name = %s", body.sport)

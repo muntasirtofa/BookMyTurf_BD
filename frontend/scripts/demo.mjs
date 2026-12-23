@@ -25,7 +25,7 @@ const run = (cmd, args, opts) => {
 };
 
 console.log('Starting a temporary database...');
-const db = run(process.execPath, [path.join(root, 'database/tests/serve.mjs'), '54340'], { stdio: ['pipe', 'pipe', 'inherit'] });
+const db = run(process.execPath, [path.join(root, 'database/tests/serve.mjs'), '54340', '--history'], { stdio: ['pipe', 'pipe', 'inherit'] });
 readline.createInterface({ input: db.stdout }).once('line', (line) => {
   const env = { ...process.env, DATABASE_URL: JSON.parse(line).api, PUBLIC_URL: 'http://localhost:5173',
     SSLCOMMERZ_STORE_ID: '', SSLCOMMERZ_STORE_PASSWORD: '', SMTP_USER: '', SMTP_PASSWORD: '' };

@@ -1,12 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
-import { CalendarCheck, LogOut, MessageCircle, Newspaper, Star, Trophy, UserRound, UsersRound } from 'lucide-react';
-import { Suspense } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarCheck, IdCard, LogOut, Megaphone, X, MessageCircle, Newspaper, Star, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { Suspense, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Count, useBadges } from '../../components/bell.jsx';
 import { Problem } from '../../components/ui.jsx';
+import { api } from '../../lib/api.js';
 import { homeFor, useAuthActions, useUser } from '../../lib/auth.js';
 
-const NAV = [['feed', 'My feed', Trophy, 'Feed'], ['bookings', 'Bookings', CalendarCheck], ['friends', 'Friends', UsersRound], ['chat', 'Chat', MessageCircle], ['reviews', 'Reviews', Star, null], ['posts', 'My articles', Newspaper, null], ['account', 'Account', UserRound]];
+const NAV = [['feed', 'My feed', Trophy, 'Feed'], ['bookings', 'Bookings', CalendarCheck], ['card', 'Player card', IdCard, null], ['friends', 'Friends', UsersRound], ['chat', 'Chat', MessageCircle], ['reviews', 'Reviews', Star, null], ['posts', 'My articles', Newspaper, null], ['account', 'Account', UserRound]];
 
 export function useLogout() {
   const { logout } = useAuthActions(), navigate = useNavigate();
@@ -19,6 +21,20 @@ export function Head({ title, children, action }) {
 
 export function Tabs({ tabs, value, onChange, label }) {
   return <div className="rail -mx-5 !gap-2 scroll-px-5 px-5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={label}>{tabs.map(([k, name, n]) => <button key={k} className="chip" aria-pressed={value === k} onClick={() => onChange(k)}>{name}<Count n={n} /></button>)}</div>;
+}
+
+const HIDDEN = 'bmt-hidden-news';
+const hiddenNews = () => { try { return JSON.parse(localStorage.getItem(HIDDEN)) ?? []; } catch { return []; } };
+
+/** News from the admins. Closing a message keeps it closed on this device. */
+function News({ role }) {
+  const [hidden, setHidden] = useState(hiddenNews);
+  const { data } = useQuery({ queryKey: ['news'], queryFn: () => api('/me/announcements'), enabled: role !== 'admin', staleTime: 300_000 });
+  const close = (id) => { const ids = [...hidden, id].slice(-50); setHidden(ids); try { localStorage.setItem(HIDDEN, JSON.stringify(ids)); } catch { /* private window */ } };
+  return data?.filter((a) => !hidden.includes(a.announcement_id)).map((a) => (
+    <div key={a.announcement_id} role="note" className="mb-6 flex items-start gap-3 rounded-2xl bg-amber py-2 pr-2 pl-4 text-night"><Megaphone className="mt-2.5 size-5 flex-none" aria-hidden="true" /><p className="flex-1 py-2 font-semibold wrap-anywhere">{a.message}</p>
+      <button className="grid size-11 flex-none place-items-center rounded-full hover:bg-night/15" aria-label="Close this message" onClick={() => close(a.announcement_id)}><X className="size-5" /></button></div>
+  ));
 }
 
 /** The frame around every panel. `nav` holds [path, name, icon, short name or null to leave it out of the phone bar, count]. */
@@ -36,7 +52,7 @@ export function Panel({ role, base, nav, hideBar }) {
         <button className="mt-4 flex min-h-12 items-center gap-3 rounded-full px-4 text-left text-mist transition-colors hover:text-white" disabled={out.isPending} onClick={() => out.mutate()}><LogOut className="size-5" aria-hidden="true" />Log out</button>
         <Problem error={out.error} />
       </nav></aside>
-      <div className="min-w-0"><Suspense fallback={<div className="skeleton h-96" />}><Outlet /></Suspense></div>
+      <div className="min-w-0"><News role={role} /><Suspense fallback={<div className="skeleton h-96" />}><Outlet /></Suspense></div>
       {!hideBar && <nav aria-label="My account" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-night pb-[env(safe-area-inset-bottom)] lg:hidden">
         {nav.filter((n) => n[3] !== null).map(([to, name, Icon, short, n]) => <NavLink key={to} to={`${base}/${to}`} className="relative grid min-h-16 place-content-center justify-items-center gap-1 text-[0.82rem] font-medium text-mist aria-[current=page]:text-amber"><Icon className="size-5.5" aria-hidden="true" />{short ?? name}<Count n={n} className="absolute top-1 left-1/2 ml-2.5" /></NavLink>)}
       </nav>}

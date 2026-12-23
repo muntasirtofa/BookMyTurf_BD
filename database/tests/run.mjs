@@ -37,7 +37,7 @@ try {
   check('17 turf-sport links', +(await one('select count(*) from turf_sport')) === 17);
   check('no demo account can log in', +(await one('select count(*) from users where password_hash is not null')) === 0);
   const card = (await db.query("select * from turf_card where name='Sports Grill'")).rows[0];
-  check('turf_card view', card.images.length === 1 && card.sports.join() === 'football,box-cricket' && +card.avg_rating === 0, JSON.stringify(card));
+  check('turf_card view', card.images.length === 3 && card.images[0] === '/img/sports-grill.webp' && card.sports.join() === 'football,box-cricket' && +card.avg_rating === 0, JSON.stringify(card));
 
   const { turf_id: t, slot_id: s } = (await db.query("select turf_id, slot_id from slot order by slot_id limit 1")).rows[0];
   const u = await one("select user_id from users where email='player1@bookmyturf.example'");
@@ -74,6 +74,17 @@ try {
   await rejects('one tournament per turf per day', `insert into tournament (creator_id,turf_id,sport_id,name,play_date,start_time,reg_deadline,num_teams,players_per_team)
     select creator_id,turf_id,sport_id,'Copy cup',play_date,start_time,reg_deadline,8,7 from tournament limit 1`, [], 'tournament_turf_day_key');
 
+  check('every turf has pictures, and every picture exists', +(await one('select count(distinct turf_id) from turf_image')) === 9
+    && (await db.query('select distinct image_url from turf_image')).rows.every((r) => fs.existsSync(path.join(root, '../frontend/public', r.image_url))));
+  await rejects('a busy-hours price needs its hours', 'update turf set peak_price = 5000 where turf_id = $1', [t], 'turf_peak_check');
+  await rejects('discounts stop at 50 percent', 'update turf set last_minute_off = 60 where turf_id = $1', [t]);
+  const history = fs.readFileSync(path.join(root, 'demo-history.sql'), 'utf8');
+  await db.query(history); await db.query(history);
+  check('demo history loads once', +(await one("select count(*) from users where email like '%@demo.bookmyturf.example'")) === 40 && +(await one('select count(*) from booking')) > 700);
+  check('demo payments never exceed the price', +(await one('select count(*) from (select booking_id from payment join booking b using (booking_id) group by booking_id, b.total_price having sum(amount) > b.total_price) x')) === 0);
+  await db.query("delete from users where email like '%@demo.bookmyturf.example'");
+  check('demo history can be removed again', +(await one("select count(*) from payment where tran_id like 'DEMO%'")) === 0);
+
   // Access model
   const rls = +(await one("select count(*) from pg_tables where schemaname='public' and not rowsecurity"));
   check('RLS is on for every table', rls === 0);
@@ -88,6 +99,9 @@ try {
   check('bmt_api can read', +(await one('select count(*) from turf_card')) === 9);
   check('bmt_api can write', !!(await one("insert into contact_query (name,email,message) values ('aa','a@b.c','hello') returning query_id")));
   await rejects('bmt_api cannot change the schema', 'drop table users');
+  await db.query("insert into admin_log (action, detail) values ('Test', 'x')");
+  await rejects('the admin log cannot be rewritten', "update admin_log set detail = 'y'");
+  await rejects('the admin log cannot be erased', 'delete from admin_log');
   await db.query('reset role');
   const noIdx = (await db.query(`select conrelid::regclass::text t, conname from pg_constraint c where contype='f' and connamespace='public'::regnamespace
     and not exists (select from pg_index i where i.indrelid=c.conrelid and i.indpred is null and (i.indkey::int2[])[0:array_length(c.conkey,1)-1] @> c.conkey)`)).rows;

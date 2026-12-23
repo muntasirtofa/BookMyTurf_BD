@@ -26,10 +26,10 @@ npm run dev
 | Folder | What it holds |
 | ------ | ------------- |
 | `src/pages` | One file per page or group of pages |
-| `src/pages/app` | The player dashboard at `/app`: feed, bookings, games, friends, chat, reviews, articles, account |
+| `src/pages/app` | The player dashboard at `/app`: feed, bookings, player card, games, friends, chat, reviews, articles, account |
 | `src/pages/owner` | The turf owner's panel at `/owner`: bookings, calendar, turfs, money, tournaments, coupons, customers, ratings |
-| `src/pages/admin` | The admin panel at `/admin`: content, users, reports, messages |
-| `src/components` | Shared parts: layout, cards, dialogs, payment form, notifications, help assistant |
+| `src/pages/admin` | The admin panel at `/admin`: overview with analytics, announcements, activity log, content, users, reports, messages |
+| `src/components` | Shared parts: layout, cards, charts, dialogs, payment form, notifications, help assistant |
 | `src/scene` | The 3D pitch on the home page |
 | `src/lib` | API calls, login state, dates and money |
 | `src/index.css` | Colours, fonts and shared styles |
@@ -39,4 +39,5 @@ npm run dev
 - Chat asks the server for new messages every 3 seconds while the page is visible, and the notification count every 30 seconds. Vercel functions cannot hold a connection open, so there is no live socket.
 - People who ask their device for less motion get a still pitch and a plain list of steps. Devices without 3D support get a photo.
 - The login session lives in a cookie that JavaScript cannot read. No secret belongs in this folder, because everything here is sent to the browser.
+- The weather for a match comes from [Open-Meteo](https://open-meteo.com), straight from the browser. Only the coordinates of Dhaka are sent. If it does not answer, the page simply leaves the weather out.
 - `src/fonts` has a tiny cut of Anek Bangla with only the letters the site uses. If you change the Bangla headline, use the full font instead.

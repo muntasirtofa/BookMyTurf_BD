@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field
 
 from ..db import Database
-from ..domain import now
+from ..domain import now, sweep, today
 from ..errors import fail
 from ..fields import Email, Input, Password, Phone, line
 from ..security import MaybeUser, User, check_password, end_other_sessions, hash_password, limit
@@ -85,6 +85,7 @@ def update(body: Profile, user: User, request: Request, db: Database):
 
 @router.get("/badges")
 def badges(user: User, db: Database):
+    sweep(db)   # every open page asks for this, so alerts go out without a background job
     return db.one("""select (select count(*) from notification where recipient_id = %s and not is_read) as notifications,
                             (select count(distinct sender_id) from chat where receiver_id = %s and read_at is null) as chats""",
                   user["user_id"], user["user_id"])
@@ -106,6 +107,12 @@ def read_all(user: User, db: Database):
 def read_one(notification_id: int, user: User, db: Database):
     db.run("update notification set is_read = true where notification_id = %s and recipient_id = %s", notification_id, user["user_id"])
     return {"ok": True}
+
+
+@router.get("/announcements")
+def announcements(user: User, db: Database):
+    return db.all("""select announcement_id, message from announcement where ends_on >= %s and audience in ('all', %s)
+                     order by announcement_id desc limit 3""", today(), user["role"])
 
 
 @router.get("/reviews")

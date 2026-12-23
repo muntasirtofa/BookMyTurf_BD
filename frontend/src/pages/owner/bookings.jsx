@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Phone, Search } from 'lucide-react';
+import { CircleCheck, Phone, Search } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { MatchTicket } from '../../components/booking-ticket.jsx';
 import { Confirm } from '../../components/dialogs.jsx';
 import { Dialog, Empty, Field, Problem, useTitle } from '../../components/ui.jsx';
@@ -14,7 +14,7 @@ export const METHODS = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', rocket: '
 const EMPTY = { waiting: ['Nothing to approve', 'New bookings land here once the player has paid the advance.'], upcoming: ['No upcoming matches', 'Bookings you approve show up here with their code.'], past: ['No past matches', 'Finished and cancelled bookings end up here.'], refunds: ['No refunds due', 'When a paid booking is declined or cancelled, the amount to return shows up here.'] };
 
 const Customer = ({ b }) => <span className="block">{b.event_name ? `${b.event_name}, by ${b.customer_name}` : b.customer_name}{b.customer_phone && <> <a className="link ml-2 inline-flex items-center gap-1.5 whitespace-nowrap" href={`tel:${b.customer_phone}`}><Phone className="size-4" aria-hidden="true" />{b.customer_phone}</a></>}</span>;
-const state = (b) => (b.refund_due > 0 ? `${taka(b.refund_due)} to refund` : b.status !== 'confirmed' ? { pending: 'Waiting for approval', cancelled: 'Cancelled', expired: 'Expired' }[b.status] : b.fully_paid ? 'Fully paid' : `${taka(b.remaining)} to collect`);
+const state = (b) => (b.refunded > 0 ? `${taka(b.refunded)} refunded` : b.refund_due > 0 ? `${taka(b.refund_due)} to refund` : b.status !== 'confirmed' ? { pending: 'Waiting for approval', cancelled: 'Cancelled', expired: 'Expired' }[b.status] : b.fully_paid ? 'Fully paid' : `${taka(b.remaining)} to collect`);
 
 function Collect({ b, done }) {
   const [method, setMethod] = useState('cash');
@@ -39,6 +39,7 @@ export default function OwnerBookings() {
     onSuccess: (r, b) => setNote(`Approved. ${b.customer_name}'s code is ${r.booking_code}. ${r.emailed ? 'We sent it by email and in their notifications.' : 'It is in their notifications.'}`),
     onMutate: () => setNote(''), onSettled: refresh,
   });
+  const arrive = useMutation({ mutationFn: (b) => post(`/owner/bookings/${b.booking_id}/checkin`), onMutate: () => setNote(''), onSuccess: (_, b) => setNote(`${b.customer_name} is checked in.${b.remaining > 0 ? ` ${taka(b.remaining)} is still to collect.` : ' Everything is paid.'}`), onSettled: refresh });
   const needle = q.trim().toLowerCase();
   // The list holds the latest 300 bookings. A code that is not among them is looked up on the server.
   const near = needle && data ? data.filter((b) => [b.booking_code, b.customer_name, b.customer_phone, b.turf_name, b.event_name].some((v) => v?.toLowerCase().includes(needle))) : null;
@@ -50,14 +51,16 @@ export default function OwnerBookings() {
   const set = (k, v) => setParams((p) => { v ? p.set(k, v) : p.delete(k); return p; }, { replace: true, preventScrollReset: true });
   const actions = (b) => b.status === 'pending' ? (
     <div className="flex flex-wrap gap-2"><button className="btn btn-main" disabled={approve.isPending} onClick={() => approve.mutate(b)}>Approve</button><button className="btn btn-line" disabled={approve.isPending} onClick={() => setNo(b)}>Decline</button></div>
-  ) : b.status === 'confirmed' && !b.fully_paid && <button className="btn btn-main btn-small" onClick={() => setCollect(b)}>Collect payment</button>;
+  ) : b.refund_due > 0 ? <Link className="btn btn-line btn-small" to="/owner/money">Record the refund</Link> : b.status === 'confirmed' && <div className="flex flex-wrap gap-2">
+    {b.checked_in ? <span className="flex min-h-11 items-center gap-1.5 font-semibold text-lit"><CircleCheck className="size-5" aria-hidden="true" />Checked in</span> : b.play_date === now && <button className="btn btn-line btn-small" disabled={arrive.isPending} onClick={() => arrive.mutate(b)}>Check in</button>}
+    {!b.fully_paid && <button className="btn btn-main btn-small" onClick={() => setCollect(b)}>Collect payment</button>}</div>;
   return (
     <>
-      <Head title="Bookings">Approve new bookings and collect the rest at the venue.</Head>
+      <Head title="Bookings">Approve new bookings. At the gate, scan the player's match pass with your phone camera to open their booking.</Head>
       <label className="relative mb-4 block max-w-lg"><span className="sr-only">Search by code, name or phone</span><Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-mist" aria-hidden="true" /><input type="search" className="field !pl-12" placeholder="Booking code, name or phone" maxLength={100} value={q} onChange={(e) => set('q', e.target.value)} /></label>
       {lists && !near && <Tabs label="Bookings" value={tab} onChange={(t) => set('tab', t)} tabs={[['waiting', 'To approve', lists.waiting.length], ['upcoming', 'Upcoming'], ['past', 'Past and cancelled'], ['refunds', 'Refunds due', lists.refunds.length]]} />}
       <div className="mt-6 grid gap-5">
-        <p role="status" className={note ? 'rounded-xl bg-turf/30 px-4 py-3 font-semibold' : 'sr-only'}>{note}</p><Problem error={approve.error} />
+        <p role="status" className={note ? 'rounded-xl bg-turf/30 px-4 py-3 font-semibold' : 'sr-only'}>{note}</p><Problem error={approve.error ?? arrive.error} />
         {error && !data ? <Problem error={error} retry={refetch} /> : !list || older.isLoading ? <><div className="skeleton h-40" /><div className="skeleton h-40" /></>
           : !list.length ? <Empty title={near ? 'No booking found' : EMPTY[tab][0]}>{near ? 'Check the code or the name and try again.' : EMPTY[tab][1]}</Empty>
           : tab === 'waiting' && !near ? list.map((b) => (

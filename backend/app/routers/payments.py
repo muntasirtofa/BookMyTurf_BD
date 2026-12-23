@@ -58,7 +58,7 @@ def _callback(kind: str, tran_id: str, val_id: str) -> None:
         if not p or p["method"] != "sslcommerz":
             return
         if kind in ("success", "ipn"):
-            if val_id and p["status"] not in ("completed", "refund_due") and payments.verify(val_id, tran_id, p["amount"]):
+            if val_id and p["status"] not in ("completed", "refund_due", "refunded") and payments.verify(val_id, tran_id, p["amount"]):
                 payments.settle(db, tran_id, val_id)
         else:
             payments.close(db, tran_id)

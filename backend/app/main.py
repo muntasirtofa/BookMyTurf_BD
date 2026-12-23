@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from . import errors
 from .config import settings
 from .db import Database
-from .routers import account, admin, auth, bookings, community, events, owner, payments, tournaments, turfs
+from .routers import account, admin, analytics, auth, bookings, community, events, owner, payments, players, tournaments, turfs
 
 _docs = not settings.on_vercel
 app = FastAPI(title="BookMyTurf BD", openapi_url="/api/openapi.json" if _docs else None,
@@ -32,5 +32,5 @@ def health(db: Database):
             "email": settings.email_enabled}
 
 
-for module in (auth, account, turfs, bookings, events, tournaments, payments, community, owner, admin):
+for module in (auth, account, turfs, bookings, events, tournaments, payments, community, players, owner, admin, analytics):
     app.include_router(module.router, prefix="/api")

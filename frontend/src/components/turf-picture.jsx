@@ -30,11 +30,17 @@ function PitchArt({ seed, sports = [] }) {
   );
 }
 
-export function TurfPicture({ turf, image = turf.images?.[0], className = '' }) {
+/** Photos of the real venue among the pictures that come with the site. The rest are examples. */
+const REAL = ['/img/sports-grill.webp', '/img/under-the-roof.webp', '/img/oxysports.webp'];
+export const isExample = (src) => src?.startsWith('/img/') && !REAL.includes(src);
+
+/** `second` is shown while a card is hovered. */
+export function TurfPicture({ turf, image = turf.images?.[0], second, className = '' }) {
   const [broken, setBroken] = useState(false);
   return (
     <div className={`photo overflow-hidden bg-night-2 ${className}`}>
-      {image && !broken ? <img src={image} alt={turf.name} loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
+      {image && !broken ? <><img src={image} alt={turf.name} loading="lazy" onError={() => setBroken(true)} className="size-full object-cover" />
+        {second && <img src={second} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} className="absolute inset-0 hidden size-full object-cover opacity-0 !transition-opacity !duration-700 group-hover:opacity-100 sm:block" />}</>
         : <PitchArt seed={turf.turf_id} sports={turf.sports} />}
     </div>
   );

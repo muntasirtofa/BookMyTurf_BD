@@ -19,7 +19,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 BASE = """
   select e.event_id, e.name, e.type, sp.name as sport, e.number_of_players, e.age_restriction, e.description, e.image_url,
          e.status::text as status, e.filled_at, e.turf_id, t.name as turf_name, t.location, e.creator_id, u.name as creator_name,
-         b.booking_id, b.play_date, s.start_time, s.end_time, b.status::text as booking_status, b.total_price,
+         b.booking_id, b.slot_id, b.play_date, s.start_time, s.end_time, b.status::text as booking_status, b.total_price,
          round(b.total_price / e.number_of_players, 2) as per_player_cost,
          (select count(*) from event_participant p where p.event_id = e.event_id) as joined_count,
          exists (select from event_participant p where p.event_id = e.event_id and p.user_id = %s) as joined
@@ -103,7 +103,7 @@ def create(body: NewEvent, user: Player, db: Database):
     db.run("insert into event_participant (event_id, user_id) values (%s, %s)", event_id, user["user_id"])
     db.run("""insert into booking (user_id, turf_id, slot_id, play_date, list_price, total_price, status, event_id)
               values (%s, %s, %s, %s, %s, %s, 'reserved', %s)""",
-           user["user_id"], body.turf_id, body.slot_id, body.play_date, slot["price_per_hour"], slot["price_per_hour"], event_id)
+           user["user_id"], body.turf_id, body.slot_id, body.play_date, slot["price"], slot["price"], event_id)
     return {"event_id": event_id}
 
 

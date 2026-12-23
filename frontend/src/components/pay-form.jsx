@@ -5,9 +5,9 @@ import { taka } from '../lib/format.js';
 import { Field, Problem } from './ui.jsx';
 
 /** Coupon, advance and total. Calls onPay({ advance, coupon }). */
-export function PayForm({ turfId, price, verb = '', note, pending, error, onPay }) {
+export function PayForm({ turfId, slotId, date, price, verb = '', note, pending, error, onPay }) {
   const [coupon, setCoupon] = useState(''), [deal, setDeal] = useState(null), [advance, setAdvance] = useState('');
-  const apply = useMutation({ mutationFn: () => post(`/turfs/${turfId}/coupon`, { code: coupon.trim() }), onSuccess: setDeal });
+  const apply = useMutation({ mutationFn: () => post(`/turfs/${turfId}/coupon`, { code: coupon.trim(), ...(slotId && { slot_id: slotId, play_date: date }) }), onSuccess: setDeal });
   const total = deal?.total ?? price, least = Math.min(500, total), amount = advance === '' ? least : Number(advance);
   const wrong = !(amount >= least && amount <= total);
   return (

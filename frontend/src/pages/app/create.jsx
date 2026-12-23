@@ -52,7 +52,7 @@ export default function CreateGame() {
             <Field label="Picture link (optional)" type="url" placeholder="https://" maxLength={1000} {...bind('image_url')} /></div>
         </div>
         <aside className="grid gap-4 rounded-3xl bg-night-2 p-6 xl:sticky xl:top-28">
-          <div><p className="display text-6xl">{turf && players >= 2 ? taka(Math.ceil(turf.price_per_hour / players)) : '৳0'}</p><p className="text-mist">for each player, about</p></div>
+          <div><p className="display text-6xl">{turf && players >= 2 ? taka(Math.ceil((slot?.price ?? turf.price_per_hour) / players)) : '৳0'}</p><p className="text-mist">for each player, about</p></div>
           <p className="border-t border-line pt-4 font-semibold">{slot ? `${day(f.play_date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${hour(slot.start_time)} to ${hour(slot.end_time)}` : 'Choose a turf, a date and a slot'}</p>
           <p className="text-[0.97rem] text-mist">You pay nothing now. Once the game is full, you have 24 hours to pay the advance. If it is not full 5 days before the match, it is cancelled.</p>
           <div ref={note}><Problem error={unplaced(send.error, f)} /></div>

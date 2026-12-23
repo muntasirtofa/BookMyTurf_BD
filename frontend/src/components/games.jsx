@@ -68,7 +68,7 @@ function EventBody({ e, user }) {
         {!user ? (open && !e.is_full ? <LogInFirst next={`/events?open=${e.event_id}`} what="join this game" /> : null)
           : user.role !== 'player' ? <p className="text-mist">Only player accounts can join games.</p>
           : e.is_creator ? <>
-              {e.needs_payment && <section className="rounded-2xl border border-amber p-5"><h3 className="title text-2xl">Everyone is in. Pay to confirm.</h3><PayForm turfId={e.turf_id} price={e.total_price} verb="and confirm" pending={act.isPending} error={act.error} onPay={(body) => act.mutate({ what: 'pay', body })} note="Pay within 24 hours of the last player joining, or the game is cancelled and the slot opens up." /></section>}
+              {e.needs_payment && <section className="rounded-2xl border border-amber p-5"><h3 className="title text-2xl">Everyone is in. Pay to confirm.</h3><PayForm turfId={e.turf_id} slotId={e.slot_id} date={e.play_date} price={e.total_price} verb="and confirm" pending={act.isPending} error={act.error} onPay={(body) => act.mutate({ what: 'pay', body })} note="Pay within 24 hours of the last player joining, or the game is cancelled and the slot opens up." /></section>}
               {open && !e.is_full && <section className="grid gap-3"><h3 className="title text-2xl">Invite friends</h3><InviteFriends e={e} /></section>}
               {e.status !== 'cancelled' && <CancelGame e={e} act={act} />}
             </>

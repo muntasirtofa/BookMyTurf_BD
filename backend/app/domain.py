@@ -15,6 +15,7 @@ BOOKING_DAYS_AHEAD = 7
 EVENT_FILL_DAYS = 5        # an event that is not full 5 days before the match is cancelled
 EVENT_PAY_HOURS = 24       # a full event must be paid for within 24 hours
 MIN_ADVANCE = Decimal(500)
+LAST_MINUTE_HOURS = 6     # an owner's last-minute discount starts this long before the match
 
 # A booking that currently occupies its slot (alias b).
 LIVE = """(b.status in ('reserved', 'pending', 'confirmed')
@@ -69,37 +70,58 @@ def tournament_on(db: DB, turf_id: int, day: date) -> bool:
     return bool(db.val("select 1 from tournament where turf_id = %s and play_date = %s and cancelled_at is null", turf_id, day))
 
 
-def day_slots(db: DB, turf_id: int, day: date) -> list[dict]:
-    blocked = tournament_on(db, turf_id, day)
-    rows = db.all(f"""select s.slot_id, s.start_time, s.end_time,
+def slot_price(turf: dict, day: date, start: time) -> dict:
+    """The price of one slot: busy hours may cost more, and an empty slot may get cheaper just before it starts."""
+    price, tag = turf["price_per_hour"], None
+    if turf["peak_price"] and (day.weekday() + 1) % 7 in turf["peak_days"] and turf["peak_from"] <= start.hour < turf["peak_to"]:
+        price, tag = turf["peak_price"], "peak"
+    usual = price
+    if turf["last_minute_off"] and now() < datetime.combine(day, start, DHAKA) <= now() + timedelta(hours=LAST_MINUTE_HOURS):
+        price, tag = discounted(price, turf["last_minute_off"]), "deal"
+    return {"price": price, "usual_price": usual, "tag": tag}
+
+
+def day_slots(db: DB, turf_id: int, day: date, for_owner: bool = False) -> list[dict]:
+    cup, turf = tournament_on(db, turf_id, day), db.one("select * from turf where turf_id = %s", turf_id)
+    rows = db.all(f"""select s.slot_id, s.start_time, s.end_time, k.kind, k.note,
                              exists (select from booking b where b.slot_id = s.slot_id and b.play_date = %s and {LIVE}) as taken
-                      from slot s where s.turf_id = %s and s.is_active order by s.start_time""", day, turf_id)
+                      from slot s left join slot_block k on k.slot_id = s.slot_id and k.play_date = %s
+                      where s.turf_id = %s and s.is_active order by s.start_time""", day, day, turf_id)
     for s in rows:
-        taken = s.pop("taken")
-        s["status"] = ("past" if has_started(day, s["start_time"]) else
-                       "tournament" if blocked else "booked" if taken else "available")
+        taken, kind, note = s.pop("taken"), s.pop("kind"), s.pop("note")
+        s["status"] = ("past" if has_started(day, s["start_time"]) else "tournament" if cup else "booked" if taken else
+                       kind if kind and for_owner else "booked" if kind == "phone" else kind or "available")
+        s |= slot_price(turf, day, s["start_time"])
+        if for_owner:
+            s |= {"block": kind, "note": note}
     return rows
+
+
+def blocked(db: DB, slot_id: int, day: date) -> bool:
+    return bool(db.val("select 1 from slot_block where slot_id = %s and play_date = %s", slot_id, day))
 
 
 def claim_slot(db: DB, turf_id: int, slot_id: int, day: date) -> dict:
     """Locks the turf's day and returns the slot if it can really be booked."""
     lock_turf_day(db, turf_id, day)
-    slot = db.one("""select s.slot_id, s.start_time, t.turf_id, t.owner_id, t.name as turf_name, t.price_per_hour
-                     from slot s join turf t using (turf_id)
-                     where s.slot_id = %s and t.turf_id = %s and s.is_active and t.is_active""", slot_id, turf_id)
+    slot = db.one("""select t.*, s.slot_id, s.start_time, t.name as turf_name
+                     from slot s join turf t using (turf_id) join users u on u.user_id = t.owner_id
+                     where s.slot_id = %s and t.turf_id = %s and s.is_active and t.is_active and u.suspended_at is null""", slot_id, turf_id)
     if not slot:
         fail(404, "That slot does not exist.")
     if has_started(day, slot["start_time"]):
         fail(409, "That slot has already started. Please pick a later one.")
     if tournament_on(db, turf_id, day):
         fail(409, "This turf is hosting a tournament that day.")
+    if blocked(db, slot_id, day):
+        fail(409, "The venue has taken that slot. Please pick another one.")
     # Free the slot if a previous player never finished paying.
     db.run("""update booking set status = 'expired' where slot_id = %s and play_date = %s
               and status = 'awaiting_payment' and hold_expires_at <= now()""", slot_id, day)
     if db.val("""select 1 from booking where slot_id = %s and play_date = %s
                  and status in ('reserved', 'awaiting_payment', 'pending', 'confirmed')""", slot_id, day):
         fail(409, "Sorry, someone just took that slot. Please pick another one.")
-    return slot
+    return slot | slot_price(slot, day, slot["start_time"])
 
 
 def find_coupon(db: DB, code: str, turf_id: int, user_id: int) -> dict:
@@ -167,3 +189,19 @@ def sweep(db: DB, force: bool = False) -> None:
                '/app/feed'
         from doomed d join event_participant p using (event_id)""",
            today(), today() + timedelta(days=EVENT_FILL_DAYS), EVENT_PAY_HOURS)
+    # People waiting for a slot hear about it once it is really free again.
+    db.run("delete from slot_alert where play_date < %s", today())
+    db.run(f"""
+        with free as (
+          delete from slot_alert a using slot s, turf t
+          where s.slot_id = a.slot_id and t.turf_id = s.turf_id and s.is_active and t.is_active and a.play_date + s.start_time > %s
+            and not exists (select from booking b where b.slot_id = a.slot_id and b.play_date = a.play_date and {LIVE})
+            and not exists (select from slot_block k where k.slot_id = a.slot_id and k.play_date = a.play_date)
+            and not exists (select from tournament o where o.turf_id = t.turf_id and o.play_date = a.play_date and o.cancelled_at is null)
+          returning a.user_id, a.slot_id, a.play_date, s.start_time, t.turf_id, t.name
+        )
+        insert into notification (recipient_id, type, message, link)
+        select user_id, 'slot_open', 'A slot you wanted is free: "' || name || '" on ' || to_char(play_date, 'FMDy FMDD Mon') || ', '
+               || to_char(play_date + start_time, 'FMHH12 AM') || '. Book it before someone else does.',
+               '/turfs/' || turf_id || '?day=' || play_date || '&slot=' || slot_id
+        from free""", now().replace(tzinfo=None))

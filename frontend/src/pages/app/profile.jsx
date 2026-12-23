@@ -10,9 +10,9 @@ import { Head, useLogout } from './shell.jsx';
 const patch = (body) => api('/me', { method: 'PATCH', body });
 const basics = (me) => ({ name: me.name, email: me.email, phones: me.phones, gender: me.gender, favorite_sport: me.favorite_sport });
 const MORE = {
-  player: [['/app/reviews', 'My reviews'], ['/app/posts', 'My articles']],
+  player: [['/app/card', 'Player card'], ['/app/reviews', 'My reviews'], ['/app/posts', 'My articles']],
   owner: [['/owner/tournaments', 'Tournaments'], ['/owner/coupons', 'Coupons'], ['/owner/customers', 'Customers'], ['/owner/stats', 'Ratings and stats']],
-  admin: [],
+  admin: [['/admin/content', 'Content'], ['/admin/announcements', 'Announcements'], ['/admin/log', 'Activity log']],
 };
 const FIGURES = {
   player: (s) => [['Games joined', s.events_joined], ['Matches played', s.matches_played], ['Friends', s.friends], ['Rating', rated(s)]],
