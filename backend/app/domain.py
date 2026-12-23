@@ -1,0 +1,169 @@
+"""Booking rules shared by several parts of the API."""
+import secrets
+import time as clock
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Iterable
+
+from .config import settings
+from .db import DB
+from .errors import fail
+
+DHAKA = timezone(timedelta(hours=6))   # Bangladesh has no daylight saving time
+HOLD_MINUTES = 15          # an unpaid booking keeps its slot this long
+BOOKING_DAYS_AHEAD = 7
+EVENT_FILL_DAYS = 5        # an event that is not full 5 days before the match is cancelled
+EVENT_PAY_HOURS = 24       # a full event must be paid for within 24 hours
+MIN_ADVANCE = Decimal(500)
+
+# A booking that currently occupies its slot (alias b).
+LIVE = """(b.status in ('reserved', 'pending', 'confirmed')
+           or (b.status = 'awaiting_payment' and b.hold_expires_at > now()))"""
+LIVE_REG = """(r.status in ('pending', 'confirmed')
+               or (r.status = 'awaiting_payment' and r.hold_expires_at > now()))"""
+
+
+def now() -> datetime:
+    return datetime.now(DHAKA)
+
+
+def today() -> date:
+    return now().date()
+
+
+def has_started(day: date, start: time) -> bool:
+    return datetime.combine(day, start, DHAKA) <= now()
+
+
+def when(day: date, start: time) -> str:
+    return f"{day:%a} {day.day} {day:%b %Y}, {start:%I:%M %p}".replace(", 0", ", ")
+
+
+def money(v) -> str:
+    v = Decimal(v)
+    return f"৳{v:,.0f}" if v == v.to_integral() else f"৳{v:,.2f}"
+
+
+def notify(db: DB, to: Iterable[int], kind: str, message: str, link: str | None = None, sender: int | None = None) -> None:
+    ids = [i for i in dict.fromkeys(to) if i and i != sender]
+    if ids:
+        db.run("""insert into notification (recipient_id, sender_id, type, message, link)
+                  select unnest(%s::bigint[]), %s, %s, %s, %s""", ids, sender, kind, message[:1000], link)
+
+
+def new_code(db: DB) -> str:
+    """Six characters, without look-alikes such as O/0 and I/1."""
+    while True:
+        code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
+        if not db.val("""select 1 from booking where booking_code = %s
+                         union all select 1 from tournament_registration where reg_code = %s""", code, code):
+            return code
+
+
+def lock_turf_day(db: DB, turf_id: int, day: date) -> None:
+    """Bookings and tournaments for the same turf and day take turns."""
+    db.run("select pg_advisory_xact_lock(%s::int, %s::int)", turf_id, day.toordinal())
+
+
+def tournament_on(db: DB, turf_id: int, day: date) -> bool:
+    return bool(db.val("select 1 from tournament where turf_id = %s and play_date = %s and cancelled_at is null", turf_id, day))
+
+
+def day_slots(db: DB, turf_id: int, day: date) -> list[dict]:
+    blocked = tournament_on(db, turf_id, day)
+    rows = db.all(f"""select s.slot_id, s.start_time, s.end_time,
+                             exists (select from booking b where b.slot_id = s.slot_id and b.play_date = %s and {LIVE}) as taken
+                      from slot s where s.turf_id = %s and s.is_active order by s.start_time""", day, turf_id)
+    for s in rows:
+        taken = s.pop("taken")
+        s["status"] = ("past" if has_started(day, s["start_time"]) else
+                       "tournament" if blocked else "booked" if taken else "available")
+    return rows
+
+
+def claim_slot(db: DB, turf_id: int, slot_id: int, day: date) -> dict:
+    """Locks the turf's day and returns the slot if it can really be booked."""
+    lock_turf_day(db, turf_id, day)
+    slot = db.one("""select s.slot_id, s.start_time, t.turf_id, t.owner_id, t.name as turf_name, t.price_per_hour
+                     from slot s join turf t using (turf_id)
+                     where s.slot_id = %s and t.turf_id = %s and s.is_active and t.is_active""", slot_id, turf_id)
+    if not slot:
+        fail(404, "That slot does not exist.")
+    if has_started(day, slot["start_time"]):
+        fail(409, "That slot has already started. Please pick a later one.")
+    if tournament_on(db, turf_id, day):
+        fail(409, "This turf is hosting a tournament that day.")
+    # Free the slot if a previous player never finished paying.
+    db.run("""update booking set status = 'expired' where slot_id = %s and play_date = %s
+              and status = 'awaiting_payment' and hold_expires_at <= now()""", slot_id, day)
+    if db.val("""select 1 from booking where slot_id = %s and play_date = %s
+                 and status in ('reserved', 'awaiting_payment', 'pending', 'confirmed')""", slot_id, day):
+        fail(409, "Sorry, someone just took that slot. Please pick another one.")
+    return slot
+
+
+def find_coupon(db: DB, code: str, turf_id: int, user_id: int) -> dict:
+    """Checks a coupon and locks it, so max_uses holds even with simultaneous bookings."""
+    d = db.one("""select d.* from discount d join turf t on t.owner_id = d.owner_id
+                  where d.code = %s and t.turf_id = %s for update of d""", code.strip().upper(), turf_id)
+    if not d:
+        fail(404, "That coupon code is not valid for this turf.")
+    if d["expires_on"] < today():
+        fail(409, "This coupon has expired.")
+    if not db.val("""select not exists (select from discount_turf where discount_id = %s)
+                         or exists (select from discount_turf where discount_id = %s and turf_id = %s)""",
+                  d["discount_id"], d["discount_id"], turf_id):
+        fail(409, "This coupon is not valid for this turf.")
+    use = db.one(f"""select count(*) as total, count(*) filter (where b.user_id = %s) as mine
+                     from booking b where b.discount_id = %s and {LIVE}""", user_id, d["discount_id"])
+    if use["mine"]:
+        fail(409, "You have already used this coupon.")
+    if use["total"] >= d["max_uses"]:
+        fail(409, "This coupon has been fully used.")
+    return d
+
+
+def discounted(price: Decimal, percentage: Decimal) -> Decimal:
+    return (price * (100 - percentage) / 100).quantize(Decimal(1), ROUND_HALF_UP)
+
+
+def check_advance(advance: Decimal, total: Decimal) -> None:
+    low = min(MIN_ADVANCE, total)
+    if not low <= advance <= total:
+        fail(422, f"The advance must be between {money(low)} and {money(total)}.")
+
+
+_last_sweep = 0.0
+
+
+def sweep(db: DB, force: bool = False) -> None:
+    """Applies the time-based rules: unpaid holds, unfilled events, unpaid events."""
+    global _last_sweep
+    if not force and clock.monotonic() - _last_sweep < settings.sweep_seconds:
+        return
+    _last_sweep = clock.monotonic()
+    db.run("""update booking set status = 'expired' where booking_id in (
+                select booking_id from booking where status = 'awaiting_payment' and hold_expires_at <= now()
+                for update skip locked)""")
+    db.run("""update tournament_registration set status = 'expired' where reg_id in (
+                select reg_id from tournament_registration where status = 'awaiting_payment' and hold_expires_at <= now()
+                for update skip locked)""")
+    db.run("""
+        with doomed as (
+          select b.booking_id, e.event_id, e.name from booking b join event e using (event_id)
+          where b.status = 'reserved' and e.status = 'open' and (
+            b.play_date < %s
+            or (b.play_date <= %s and e.filled_at is null)
+            or e.filled_at < now() - make_interval(hours => %s))
+          for update of b skip locked
+        ), freed as (
+          update booking set status = 'cancelled' where booking_id in (select booking_id from doomed)
+        ), closed as (
+          update event set status = 'cancelled' where event_id in (select event_id from doomed)
+        )
+        insert into notification (recipient_id, type, message, link)
+        select p.user_id, 'event_cancelled',
+               'The event "' || d.name || '" was cancelled because it was not filled or paid for in time.',
+               '/app/feed'
+        from doomed d join event_participant p using (event_id)""",
+           today(), today() + timedelta(days=EVENT_FILL_DAYS), EVENT_PAY_HOURS)

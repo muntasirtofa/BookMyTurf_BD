@@ -6,6 +6,7 @@ PostgreSQL 17 on Supabase.
 | ---- | ------- |
 | `migrations/0001_schema.sql` | Tables, constraints, indexes and the `turf_card` view |
 | `migrations/0002_security.sql` | Access rules |
+| `migrations/0003_tournament_cancel.sql` | Tournaments can be cancelled without losing their records |
 | `seed.sql` | Sports, 9 turfs, slots, coupons, demo events and articles |
 | `tests/` | Runs all of the above on a throwaway local PostgreSQL and checks the rules |
 
@@ -34,4 +35,4 @@ npm test
 
 Browsers never talk to the database. Supabase's public roles (`anon`, `authenticated`) have no access to any table, and row level security is on everywhere. Only the FastAPI server connects, as `bmt_api`, which can read and write rows but cannot change the schema.
 
-`bmt_api` is created without login. Turning login on is part of the backend setup.
+`bmt_api` is created without login. `python backend/manage.py db-setup` turns it on.

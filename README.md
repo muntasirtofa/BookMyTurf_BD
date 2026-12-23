@@ -18,10 +18,10 @@ Find, compare and book football and cricket turfs in Dhaka. This is a full rebui
 ## Progress
 
 - [x] 1. Database
-- [ ] 2. FastAPI backend
+- [x] 2. FastAPI backend
 - [ ] 3. Public website
 - [ ] 4. Player dashboard
 - [ ] 5. Owner and admin panels
 - [ ] 6. Deployment
 
-The database is documented in [database/README.md](database/README.md).
+More detail: [database](database/README.md) and [backend](backend/README.md).
