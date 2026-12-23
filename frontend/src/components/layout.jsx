@@ -21,6 +21,7 @@ function Header() {
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   const { pathname } = useLocation();
+  const { user } = useUser(), books = !user || user.role === 'player';
   const button = useRef(null);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -46,14 +47,14 @@ function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <Bell /><AccountButton className="hidden sm:inline-flex" />
-          <Link to="/turfs" className="btn btn-main btn-small hidden sm:inline-flex">Book now</Link>
+          {books && <Link to="/turfs" className="btn btn-main btn-small hidden sm:inline-flex">Book now</Link>}
           <button ref={button} className="-mr-2 grid size-12 place-items-center rounded-full lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>
       {open && (
         <nav id="menu" aria-label="Mobile" data-lenis-prevent className="wrap flex h-[calc(100dvh-4.5rem)] flex-col overflow-y-auto pb-8 lg:hidden">
           {LINKS.map(([to, label]) => <NavLink key={to} to={to} className="display border-b border-line/60 pt-4 pb-2 text-5xl aria-[current=page]:text-amber">{label}</NavLink>)}
-          <div className="mt-auto grid grid-cols-2 gap-3 pt-8"><AccountButton onClick={() => setOpen(false)} /><Link to="/turfs" className="btn btn-main btn-small">Book now</Link></div>
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-8"><AccountButton onClick={() => setOpen(false)} />{books && <Link to="/turfs" className="btn btn-main btn-small">Book now</Link>}</div>
         </nav>
       )}
     </header>
@@ -93,14 +94,14 @@ export function Layout() {
     if (type !== 'POP') { scrollTo({ top: 0, behavior: 'instant' }); lenis.current?.scrollTo(0, { immediate: true, force: true }); }
     document.getElementById('content')?.focus({ preventScroll: true });
   }, [pathname]);
-  const quiet = /^\/(login|signup|forgot|checkout|payment)/.test(pathname), app = /^\/app(\/|$)/.test(pathname);
+  const quiet = /^\/(login|signup|forgot|checkout|payment)/.test(pathname), app = /^\/(app|owner|admin)(\/|$)/.test(pathname);
   return (
     <>
       <a href="#content" className="btn btn-main fixed top-3 left-3 z-50 -translate-y-24 focus:translate-y-0">Skip to content</a>
       <Header />
       <main id="content" tabIndex={-1} className="min-h-dvh outline-none"><Suspense fallback={<div className="min-h-dvh" />}><Outlet /></Suspense></main>
       {!quiet && !app && <Footer />}
-      {late && !quiet && !pathname.startsWith('/app/chat') && <div className={/^\/(turfs\/\d|app)/.test(pathname) ? 'max-lg:hidden' : ''}><Suspense><Assistant /></Suspense></div>}
+      {late && !quiet && !/^\/(app\/chat|owner|admin)/.test(pathname) && <div className={/^\/(turfs\/\d|app)/.test(pathname) ? 'max-lg:hidden' : ''}><Suspense><Assistant /></Suspense></div>}
     </>
   );
 }

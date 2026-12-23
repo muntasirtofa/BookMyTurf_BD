@@ -17,7 +17,7 @@ router = APIRouter(prefix="/me", tags=["account"])
 class Profile(Input):
     name: line(2, 100)
     email: Email
-    phones: Annotated[list[Phone], Field(min_length=1, max_length=2)]
+    phones: Annotated[list[Phone], Field(max_length=2)]
     gender: Literal["male", "female", "other"] | None = None
     favorite_sport: Sport | None = None
     business_name: line(2, 150) | None = None
@@ -62,6 +62,8 @@ def me(user: User, db: Database):
 @router.patch("")
 def update(body: Profile, user: User, request: Request, db: Database):
     uid = user["user_id"]
+    if not body.phones and user["role"] != "admin":
+        fail(422, "Please keep at least one phone number.")
     if body.new_password or body.email != user["email"]:
         limit(db, f"reauth:{uid}", 8, 15)
         stored = db.val("select password_hash from users where user_id = %s", uid)

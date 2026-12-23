@@ -171,3 +171,22 @@ def test_seeded_content_is_served(guest):
     prices = [t["price_per_hour"] for t in guest.ok("GET", "/turfs?sort=price_asc")]
     assert prices == sorted(prices)
     assert len(guest.ok("GET", "/tournaments")) >= 2 and len(guest.ok("GET", "/blogs")) >= 5 and guest.ok("GET", "/health")["payments"] == "demo"
+
+
+def test_refunds_and_finished_tournaments(owner, new_user, sql):
+    p = new_user()
+    b = book(p, owner.turf)
+    pay(p, b["tran_id"])
+    owner.ok("POST", f"/owner/bookings/{b['booking_id']}/decline")
+    tid = owner.ok("POST", "/owner/tournaments", 201, **cup(owner.turf))["tournament_id"]
+    reg = register(p, tid)
+    if reg["redirect_url"]:
+        pay(p, reg["redirect_url"].split("/")[-1])
+    owner.ok("POST", f"/owner/teams/{reg['reg_id']}/decline")
+    money = owner.ok("GET", "/owner/payments")
+    assert money["stats"]["total"] == 0 and money["stats"]["refunds_due"] == sum(r["amount"] for r in money["refunds"]) >= 500
+    assert all(r["customer_phone"] and r["turf_name"] and r["play_date"] for r in money["refunds"])
+    assert new_user("owner").ok("GET", "/owner/payments")["refunds"] == []
+    sql("update tournament set play_date = current_date - 3, reg_deadline = current_date - 5 where tournament_id = %s", tid)
+    owner.no(409, "DELETE", f"/owner/tournaments/{tid}")
+    owner.no(409, "PUT", f"/owner/tournaments/{tid}", **cup(owner.turf))

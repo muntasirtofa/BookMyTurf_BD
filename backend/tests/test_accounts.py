@@ -208,3 +208,14 @@ def test_password_hash_never_leaves(new_user, admin):
     for path in ("/me", "/me/session", "/players"):
         assert "hash" not in u.get("/api" + path).text
     assert "hash" not in admin.get("/api/admin/users").text
+
+
+def test_only_admins_may_have_no_phone(new_user, admin, owner):
+    def body(c, **more):
+        return {"name": "Some Body", "email": c.email, "phones": [], **more}
+    admin.ok("PATCH", "/me", **body(admin))
+    p = new_user()
+    p.no(422, "PATCH", "/me", **body(p))
+    owner.no(422, "PATCH", "/me", **body(owner))
+    owner.ok("PATCH", "/me", **body(owner, phones=["01812345678"], business_name="New Name"))
+    assert owner.ok("GET", "/me")["business_name"] == "New Name"

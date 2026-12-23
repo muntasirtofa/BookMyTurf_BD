@@ -1,6 +1,6 @@
 # Frontend
 
-The public website and the player dashboard: React 19, Vite, Tailwind CSS 4, Motion, Lenis and Three.js.
+The public website and the player, owner and admin panels: React 19, Vite, Tailwind CSS 4, Motion, Lenis and Three.js.
 
 ## Try it without any setup
 
@@ -27,6 +27,8 @@ npm run dev
 | ------ | ------------- |
 | `src/pages` | One file per page or group of pages |
 | `src/pages/app` | The player dashboard at `/app`: feed, bookings, games, friends, chat, reviews, articles, account |
+| `src/pages/owner` | The turf owner's panel at `/owner`: bookings, calendar, turfs, money, tournaments, coupons, customers, ratings |
+| `src/pages/admin` | The admin panel at `/admin`: content, users, reports, messages |
 | `src/components` | Shared parts: layout, cards, dialogs, payment form, notifications, help assistant |
 | `src/scene` | The 3D pitch on the home page |
 | `src/lib` | API calls, login state, dates and money |

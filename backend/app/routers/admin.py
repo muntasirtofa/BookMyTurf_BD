@@ -26,11 +26,11 @@ class Message(Input):
 @router.get("/posts")
 def posts(user: Admin, db: Database):
     return db.all("""
-        select 'event' as source, e.event_id as id, e.name, e.type, s.name as sport, u.name as creator, e.status::text as status, e.created_at,
+        select 'event' as source, e.event_id as id, e.name, e.type, s.name as sport, u.name as creator, e.status::text as status, e.created_at, e.description, e.image_url,
                (select max(play_date) from booking b where b.event_id = e.event_id) as play_date
         from event e join sport s using (sport_id) join users u on u.user_id = e.creator_id where e.status <> 'cancelled'
         union all
-        select 'tournament', o.tournament_id, o.name, 'tournament', s.name, w.business_name, 'open', o.created_at, o.play_date
+        select 'tournament', o.tournament_id, o.name, 'tournament', s.name, w.business_name, 'open', o.created_at, o.description, o.image_url, o.play_date
         from tournament o join sport s using (sport_id) join owner w on w.owner_id = o.creator_id where o.cancelled_at is null
         order by created_at desc limit 300""")
 

@@ -210,8 +210,12 @@ def payment_history(user: Owner, db: Database):
           left join (select date_trunc('month', {_LOCAL}) as mm, sum(p.amount) as amount {_INCOME} group by 1) x on x.mm = m order by m""", day, day, uid)
     recent = db.all(f"""select p.payment_id, p.amount, p.method, p.purpose::text as purpose, p.completed_at, u.name as customer_name,
           coalesce(bt.name, ot.name) as turf_name, o.name as tournament_name {_INCOME} order by p.completed_at desc limit 50""", uid)
-    refunds = db.val(f"select coalesce(sum(p.amount), 0) {_INCOME.replace(chr(39) + 'completed' + chr(39), chr(39) + 'refund_due' + chr(39))}", uid)
-    return {"stats": stats | {"refunds_due": refunds}, "monthly": monthly, "recent": recent}
+    owed = _INCOME.replace("'completed'", "'refund_due'")
+    refunds = db.val(f"select coalesce(sum(p.amount), 0) {owed}", uid)
+    owed_to = db.all(f"""select p.payment_id, p.amount, u.name as customer_name, coalesce(b.play_date, o.play_date) as play_date,
+          (select phone_number from user_phone ph where ph.user_id = u.user_id order by phone_id limit 1) as customer_phone,
+          coalesce(bt.name, ot.name) as turf_name, o.name as tournament_name {owed} order by p.payment_id desc limit 200""", uid)
+    return {"stats": stats | {"refunds_due": refunds}, "monthly": monthly, "recent": recent, "refunds": owed_to}
 
 
 @router.get("/stats")
@@ -343,6 +347,12 @@ def _own_tournament(db: DB, user: dict, tournament_id: int) -> dict:
                   tournament_id, user["user_id"]) or fail(404, "Tournament not found.")
 
 
+def _still_ahead(t: dict) -> dict:
+    if t["play_date"] < today():
+        fail(409, "This tournament is over.")
+    return t
+
+
 def _check_day(db: DB, user: dict, body: Tournament) -> int:
     """The whole turf is taken for the day, so nothing else may be booked on it."""
     _turf(db, user, body.turf_id)
@@ -379,7 +389,7 @@ def add_tournament(body: Tournament, user: Owner, db: Database):
 
 @router.put("/tournaments/{tournament_id}")
 def edit_tournament(tournament_id: int, body: Tournament, user: Owner, db: Database):
-    old = _own_tournament(db, user, tournament_id)
+    old = _still_ahead(_own_tournament(db, user, tournament_id))
     teams = db.all(f"select user_id from tournament_registration r where r.tournament_id = %s and {LIVE_REG}", tournament_id)
     moved = (old["turf_id"], old["play_date"], old["start_time"]) != (body.turf_id, body.play_date, body.start_time)
     if (old["turf_id"], old["play_date"]) != (body.turf_id, body.play_date):
@@ -414,7 +424,7 @@ def cancel_tournament(db: DB, t: dict, reason: str) -> None:
 
 @router.delete("/tournaments/{tournament_id}")
 def remove_tournament(tournament_id: int, user: Owner, db: Database):
-    cancel_tournament(db, _own_tournament(db, user, tournament_id), " by the organiser")
+    cancel_tournament(db, _still_ahead(_own_tournament(db, user, tournament_id)), " by the organiser")
     return {"ok": True}
 
 
@@ -462,7 +472,7 @@ def decline_team(reg_id: int, user: Owner, db: Database):
 @router.post("/tournaments/{tournament_id}/invite")
 def invite_customers(tournament_id: int, body: InviteCustomers, user: Owner, db: Database):
     limit(db, f"invite:{user['user_id']}", 10, 60)
-    t = _own_tournament(db, user, tournament_id)
+    t = _still_ahead(_own_tournament(db, user, tournament_id))
     known = db.all("""select distinct b.user_id from booking b join turf t using (turf_id)
                       where t.owner_id = %s and b.status = 'confirmed' and b.user_id = any(%s)""", user["user_id"], body.user_ids)
     notify(db, [k["user_id"] for k in known], "tournament_invite", f'{t["name"]}: {body.message}', f"/app/feed?tournament={tournament_id}", user["user_id"])
