@@ -18,6 +18,8 @@ def load_env_file(path: Path = ENV_FILE) -> None:
 
 def _public_url() -> str:
     url = os.environ.get("PUBLIC_URL")
+    if url and os.environ.get("VERCEL") and "//localhost" in url:   # copied over from a local .env file
+        url = None
     if not url and os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
         url = "https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"]
     return (url or "http://localhost:5173").rstrip("/")

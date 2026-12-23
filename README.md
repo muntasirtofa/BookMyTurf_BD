@@ -25,6 +25,14 @@ Everyone gets notifications in the site as things happen, and emails for what ma
 - [x] 4. Player dashboard
 - [x] 5. Owner and admin panels
 - [x] 5.5. Extra features and analytics
-- [ ] 6. Deployment
+- [x] 6. Deployment
+
+## Putting it online
+
+`vercel.json` holds everything Vercel needs: the site is built from `frontend/`, and `api/index.py` serves the FastAPI backend under `/api` from Singapore, next to the database.
+
+1. On Vercel choose **Add New > Project** and import this repository. Keep the root folder and the suggested settings.
+2. Under **Environment Variables**, add `DATABASE_URL` from your local `.env`. Optional: `SMTP_USER` and `SMTP_PASSWORD` for emails, `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` for payments, and `PUBLIC_URL` if you use your own domain.
+3. Press **Deploy**. Every push to `main` then updates the site. After changing a variable, redeploy.
 
 More detail: [database](database/README.md), [backend](backend/README.md) and [frontend](frontend/README.md).

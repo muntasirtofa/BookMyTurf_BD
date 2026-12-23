@@ -50,7 +50,7 @@ function Header() {
         </nav>
         <div className="flex items-center sm:gap-2">
           <Bell /><AccountButton className="hidden sm:inline-flex" />
-          {books && <Link to="/turfs" className="btn btn-main btn-small hidden sm:inline-flex">Book now</Link>}
+          {books && <Link to="/turfs" className="btn btn-main btn-small hidden whitespace-nowrap sm:inline-flex">Book now</Link>}
           <ThemeSwitch className="lg:-mr-3" />
           <button ref={button} className="-mr-2 grid size-12 max-[359px]:size-10 place-items-center rounded-full lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
