@@ -1,0 +1,7 @@
+{
+  "name": "bookmyturf-db-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node run.mjs" },
+  "devDependencies": { "embedded-postgres": "17.12.0-beta.19" }
+}

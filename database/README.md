@@ -1,0 +1,37 @@
+# Database
+
+PostgreSQL 17 on Supabase.
+
+| File | Purpose |
+| ---- | ------- |
+| `migrations/0001_schema.sql` | Tables, constraints, indexes and the `turf_card` view |
+| `migrations/0002_security.sql` | Access rules |
+| `seed.sql` | Sports, 9 turfs, slots, coupons, demo events and articles |
+| `tests/` | Runs all of the above on a throwaway local PostgreSQL and checks the rules |
+
+To set up a new database, run the files in that order. To test:
+
+```
+cd database/tests
+npm install
+npm test
+```
+
+## What changed from the MySQL version
+
+| Old design | New design |
+| ---------- | ---------- |
+| Double bookings prevented by a check in PHP, which two simultaneous requests could both pass | A partial unique index on (slot, date), so PostgreSQL itself refuses the second booking |
+| Slot times stored in mixed formats, with one `availability` flag shared by all dates | Real `time` values; availability is worked out per date from live bookings |
+| Editing a turf deleted its slots | Slots are switched off instead, so bookings survive |
+| A blocking booking per slot for every tournament | One tournament per turf per day; the date itself is blocked |
+| Final payment overwrote the advance | Advance and final are separate payments |
+| Two rows per friendship | One row per pair |
+| Separate `admins` table | `admin` is a role in `users` |
+| Password reset codes stored as plain text | Only hashes are stored, with an attempt limit |
+
+## Access rules
+
+Browsers never talk to the database. Supabase's public roles (`anon`, `authenticated`) have no access to any table, and row level security is on everywhere. Only the FastAPI server connects, as `bmt_api`, which can read and write rows but cannot change the schema.
+
+`bmt_api` is created without login. Turning login on is part of the backend setup.

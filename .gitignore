@@ -1,0 +1,15 @@
+# Secrets never go to GitHub
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+.vercel/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.log
+.DS_Store
+Thumbs.db

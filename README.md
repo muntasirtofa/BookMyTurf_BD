@@ -1,0 +1,27 @@
+# BookMyTurf BD
+
+Find, compare and book football and cricket turfs in Dhaka. This is a full rebuild of my DBMS course project (HTML, PHP and MySQL) with a modern stack.
+
+| Layer    | Technology |
+| -------- | ---------- |
+| Frontend | React |
+| Backend  | Python, FastAPI |
+| Database | PostgreSQL on Supabase |
+| Hosting  | Vercel |
+
+## Who can do what
+
+- **Players** book slots with an advance payment, use coupons, create and join events, register teams for tournaments, add friends, chat, review and blog.
+- **Turf owners** manage turfs and slots, approve bookings, collect the remaining payment with a booking code, run discounts and tournaments, and see revenue and ratings.
+- **Admins** moderate events, tournaments and blogs, handle reports, and answer contact messages.
+
+## Progress
+
+- [x] 1. Database
+- [ ] 2. FastAPI backend
+- [ ] 3. Public website
+- [ ] 4. Player dashboard
+- [ ] 5. Owner and admin panels
+- [ ] 6. Deployment
+
+The database is documented in [database/README.md](database/README.md).
