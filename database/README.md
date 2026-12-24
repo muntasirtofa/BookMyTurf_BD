@@ -13,6 +13,7 @@ PostgreSQL 17 on Supabase.
 | `seed.sql` | Sports, 9 turfs, slots, coupons, demo events and articles |
 | `demo-history.sql` | Optional: 40 invented players with six months of bookings, so the charts have something to show |
 | `tests/` | Runs all of the above on a throwaway local PostgreSQL and checks the rules |
+| `backups/` | Full private copies made with `python backend/manage.py backup`. Git ignores this folder |
 
 To set up a new database, run the migrations in order, then `seed.sql`.
 

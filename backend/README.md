@@ -12,7 +12,7 @@ python -m venv .venv
 .venv\Scripts\python backend/manage.py db-setup
 ```
 
-`db-setup` saves a database login in `.env` and prints one line of SQL to run in the Supabase SQL Editor. Then:
+`db-setup` asks for the connection string of your Supabase project, saves a database login in `.env` and prints one line of SQL to run in the Supabase SQL Editor. Then:
 
 ```
 .venv\Scripts\python backend/manage.py check
@@ -53,6 +53,7 @@ Tests start their own temporary PostgreSQL and never touch Supabase. Run `npm in
 | `app/payments.py` | SSLCommerz and the demo checkout |
 | `app/mail.py` | Emails and their queue |
 | `app/confirm.py` | Codes that prove an email address is yours |
+| `app/backup.py` | Full copies of the database |
 | `app/security.py` | Passwords, sessions, roles and rate limits |
 | `manage.py` | Setup commands |
 

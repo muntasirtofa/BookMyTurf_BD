@@ -4,6 +4,7 @@ import { useReducedMotion } from 'motion/react';
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { loading } from '../lib/ahead.js';
+import { PREVIEW } from '../lib/api.js';
 import { homeFor, useUser } from '../lib/auth.js';
 import { Bell } from './bell.jsx';
 import { ThemeSwitch } from './theme-switch.jsx';
@@ -70,7 +71,7 @@ function Footer() {
   return (
     <footer className="border-t border-line/60 bg-night">
       <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr]">
-        <div><div className="flex items-center gap-2.5"><Mark /><span className="title pt-1 text-2xl">BookMyTurf BD</span></div><p className="mt-3 text-mist">Your game, your turf, your time.</p></div>
+        <div><div className="flex items-center gap-2.5"><Mark /><span className="title pt-1 text-2xl">BookMyTurf BD</span></div><p className="mt-3 text-mist">Your game, your turf, your time.</p>{PREVIEW && <p className="mt-3 max-w-xs text-mist">This is a preview with sample data. Accounts and booking open when the site launches.</p>}</div>
         <nav aria-label="Play" className="grid content-start gap-2"><h2 className="font-semibold">Play</h2>
           {[['/turfs', 'Find a turf'], ['/events', 'Open games'], ['/events?tab=tournaments', 'Tournaments']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 items-center text-mist hover:text-chalk">{l}</Link>)}</nav>
         <nav aria-label="Company" className="grid content-start gap-2"><h2 className="font-semibold">BookMyTurf</h2>

@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "build:preview": "vite build --mode pages",
+    "snapshot": "node scripts/snapshot.mjs"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",

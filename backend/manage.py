@@ -1,6 +1,7 @@
 """Setup commands. Run from the project folder with the virtual environment active:
 
   python backend/manage.py db-setup                  create the app's database login
+  python backend/manage.py backup                    save a full copy of the database on this computer
   python backend/manage.py check                     test the database connection
   python backend/manage.py email-setup               connect Gmail and send yourself a test email
   python backend/manage.py create-admin              add an admin account
@@ -19,8 +20,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 ENV = Path(__file__).resolve().parents[1] / ".env"
-POOLER = "aws-1-ap-southeast-1.pooler.supabase.com:6543"
-PROJECT = "xukyltufadjpektblyyl"
 
 
 def scram(password: str) -> str:
@@ -46,13 +45,24 @@ def db_setup() -> None:
     if ENV.exists() and re.search(r"^DATABASE_URL=\S+", ENV.read_text(encoding="utf-8"), re.M):
         if input("A database login is already saved in .env. Replace it? [y/N] ").strip().lower() != "y":
             return
+    print("In your Supabase project press Connect, find Transaction pooler, and copy its connection string.\n"
+          "It looks like postgresql://postgres.abcd:[YOUR-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres\n")
+    found = re.search(r"postgres\.([a-z0-9]{10,40})(?::[^@]*)?@([a-z0-9.-]+\.pooler\.supabase\.com)", input("Paste it here: "))
+    if not found:
+        sys.exit("That does not look like the Transaction pooler string. Nothing was saved.")
+    project, host = found.groups()
     password = secrets.token_urlsafe(32)
-    write_env(ENV, "DATABASE_URL", f"postgresql://bmt_api.{PROJECT}:{password}@{POOLER}/postgres?sslmode=require")
+    write_env(ENV, "DATABASE_URL", f"postgresql://bmt_api.{project}:{password}@{host}:6543/postgres?sslmode=require")
     print("Saved the login in .env (this file is never pushed to GitHub).\n\n"
           "Now open this page, paste the line below and press Run:\n"
-          f"https://supabase.com/dashboard/project/{PROJECT}/sql/new\n\n"
+          f"https://supabase.com/dashboard/project/{project}/sql/new\n\n"
           f"alter role bmt_api with login password '{scram(password)}';\n\n"
           "Then test it with:  python backend/manage.py check")
+
+
+def backup() -> None:
+    from app.backup import save
+    save()
 
 
 def check() -> None:
@@ -147,14 +157,14 @@ def set_password(email: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("db-setup", "check", "email-setup", "create-admin"):
+    for name in ("db-setup", "backup", "check", "email-setup", "create-admin"):
         sub.add_parser(name)
     sub.add_parser("set-password").add_argument("email")
     args = parser.parse_args()
     if args.command == "set-password":
         set_password(args.email)
     else:
-        {"db-setup": db_setup, "check": check, "email-setup": email_setup, "create-admin": create_admin}[args.command]()
+        {"db-setup": db_setup, "backup": backup, "check": check, "email-setup": email_setup, "create-admin": create_admin}[args.command]()
 
 
 if __name__ == "__main__":

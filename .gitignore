@@ -2,9 +2,12 @@
 .env
 .env.*
 !.env.example
+# Full database copies hold personal details
+database/backups/
 
 node_modules/
 dist/
+dist-preview/
 .vercel/
 __pycache__/
 *.py[cod]

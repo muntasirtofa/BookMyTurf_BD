@@ -2,7 +2,11 @@ export class ApiError extends Error {
   constructor(status, message, fields) { super(message); this.status = status; this.fields = fields ?? {}; }
 }
 
+/** True in the GitHub Pages preview, which has no server behind it. */
+export const PREVIEW = import.meta.env.MODE === 'pages';
+
 export async function api(path, { method = 'GET', body, signal } = {}) {
+  if (PREVIEW) return (await import('../preview/answer.js')).answer(path, method);
   let res;
   try {
     res = await fetch(`/api${path}`, {

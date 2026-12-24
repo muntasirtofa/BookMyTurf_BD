@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ConfirmCode } from '../components/confirm-code.jsx';
 import { Field, Problem, unplaced, useTitle } from '../components/ui.jsx';
 import { pic } from '../lib/pictures.js';
-import { post, safeNext } from '../lib/api.js';
+import { post, safeNext, PREVIEW } from '../lib/api.js';
 import { homeFor, useAuthActions, useUser } from '../lib/auth.js';
 import { SPORTS } from '../lib/format.js';
 
@@ -35,7 +35,17 @@ const submit = (m) => (e) => { e.preventDefault(); if (!m.isPending) m.mutate();
 const KINDS = [[false, Volleyball, 'I want to play', 'Book turfs, join games and add friends.'], [true, Store, 'I own a turf', 'List your turf and manage its bookings.']];
 const signupLink = (owner, next) => { const q = new URLSearchParams(); if (owner) q.set('as', 'owner'); else if (next) q.set('next', next); return `/signup${q.size ? `?${q}` : ''}`; };
 
-export function Login() {
+/** Shown instead of the forms in the preview, which has no accounts. */
+function Soon({ title }) {
+  useTitle(title);
+  return (
+    <Frame title="Opening soon" photo="/img/training.webp" intro="This is a preview of BookMyTurf BD. Accounts and online booking open when the site launches.">
+      <div className="grid gap-3 sm:grid-cols-2"><Link className="btn btn-main" to="/turfs">Look at the turfs</Link><Link className="btn btn-line" to="/contact">Contact us</Link></div>
+    </Frame>
+  );
+}
+
+function LoginPage() {
   useTitle('Log in');
   const [params] = useSearchParams();
   const next = safeNext(params.get('next')), navigate = useNavigate();
@@ -65,7 +75,7 @@ const WAITING = 'bmt-confirm';
 const waiting = () => { try { const w = JSON.parse(sessionStorage.getItem(WAITING)); return Date.now() - w.at < 30 * 60_000 ? w : null; } catch { return null; } };
 const keep = (w) => { try { w ? sessionStorage.setItem(WAITING, JSON.stringify(w)) : sessionStorage.removeItem(WAITING); } catch { /* private window */ } };
 
-export function Signup() {
+function SignupPage() {
   const [params, setParams] = useSearchParams();
   const owner = params.get('as') === 'owner', next = safeNext(params.get('next')), navigate = useNavigate();
   useTitle(owner ? 'List your turf' : 'Create an account');
@@ -111,7 +121,7 @@ export function Signup() {
   );
 }
 
-export function Forgot() {
+function ForgotPage() {
   useTitle('Reset password');
   const [step, setStep] = useState(0);
   const [f, bind] = useForm({ email: '', otp: '', password: '' });
@@ -127,3 +137,7 @@ export function Forgot() {
     </Frame>
   );
 }
+
+export const Login = () => (PREVIEW ? <Soon title="Log in" /> : <LoginPage />);
+export const Signup = () => (PREVIEW ? <Soon title="Create an account" /> : <SignupPage />);
+export const Forgot = () => (PREVIEW ? <Soon title="Reset password" /> : <ForgotPage />);

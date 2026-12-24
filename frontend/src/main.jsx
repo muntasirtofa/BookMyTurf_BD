@@ -52,7 +52,7 @@ const router = createBrowserRouter([{
     panel('/admin', admin, 'admin', 'overview', ['overview', 'content', 'users', 'reports', 'messages', 'announcements', 'log']),
     { path: '*', element: <Missing /> },
   ],
-}]);
+}], { basename: import.meta.env.BASE_URL });
 
 // The login ran out or was ended elsewhere: forget who was logged in, so private pages ask for it again.
 const ended = (e) => { if (e instanceof ApiError && e.status === 401 && client.getQueryData(['session'])) client.setQueryData(['session'], null); };

@@ -11,7 +11,7 @@ import { SlotGrid } from '../components/slots.jsx';
 import { Empty, Problem, Rating, useTitle } from '../components/ui.jsx';
 import { slotsAhead } from '../lib/ahead.js';
 import { pic } from '../lib/pictures.js';
-import { api, goToPayment, post } from '../lib/api.js';
+import { api, goToPayment, post, PREVIEW } from '../lib/api.js';
 import { useUser } from '../lib/auth.js';
 import { addDays, day, hour, SPORTS, stamp, taka, today } from '../lib/format.js';
 
@@ -73,7 +73,7 @@ function Booking({ turf }) {
           </button>
         ))}
       </div>
-      <p className="mt-5 min-h-7 text-mist" role="status">{slots.isPending ? 'Checking free slots' : slots.data && `${free || 'No'} free ${free === 1 ? 'slot' : 'slots'} on ${day(date)}`}</p>
+      <p className="mt-5 min-h-7 text-mist" role="status">{slots.isPending ? 'Checking free slots' : slots.data && `${free || 'No'} free ${free === 1 ? 'slot' : 'slots'} on ${day(date)}${PREVIEW ? '. This is a preview, so the times are examples.' : ''}`}</p>
       {slots.error && <Problem error={slots.error} retry={slots.refetch} />}
       {slots.isPending ? <div className="skeleton mt-3 h-64" /> : slots.data && <SlotGrid slots={slots.data.slots} value={slot?.slot_id} onPick={choose} onWatch={alerts.watch} watched={alerts.ids} />}
       <div role="status">{alerts.added && <p className="mt-4 rounded-xl bg-turf/30 px-4 py-3 font-semibold">We will tell you if the {hour(alerts.added.start_time)} slot opens up.</p>}</div>
@@ -83,7 +83,8 @@ function Booking({ turf }) {
         <div ref={summary} className="mt-7 scroll-mb-6 border-t border-line pt-6">
           <p className="title text-2xl">{day(date, { weekday: 'long', day: 'numeric', month: 'long' })}, {hour(slot.start_time)} to {hour(slot.end_time)}</p>
           <Weather date={date} time={slot.start_time} className="mt-1 text-mist" />
-          {!user ? <div className="mt-4"><p className="mb-4 text-mist">Log in to book this slot. We will bring you straight back here.</p><div className="grid gap-3 sm:grid-cols-2"><Link className="btn btn-main" to={`/login?next=${here}`}>Log in to book</Link><Link className="btn btn-line" to={`/signup?next=${here}`}>Create an account</Link></div></div>
+          {PREVIEW ? <div className="mt-4"><p className="mb-4 text-mist">Online booking opens when the site launches.</p><Link className="btn btn-main" to="/contact">Contact us</Link></div>
+            : !user ? <div className="mt-4"><p className="mb-4 text-mist">Log in to book this slot. We will bring you straight back here.</p><div className="grid gap-3 sm:grid-cols-2"><Link className="btn btn-main" to={`/login?next=${here}`}>Log in to book</Link><Link className="btn btn-line" to={`/signup?next=${here}`}>Create an account</Link></div></div>
             : user.role !== 'player' ? <p className="mt-3 text-mist">Bookings are made from player accounts. You are logged in as {user.role === 'owner' ? 'a turf owner' : 'an admin'}.</p>
             : <PayForm key={`${slot.slot_id}${slot.price}`} turfId={turf.turf_id} slotId={slot.slot_id} date={date} price={slot.price} verb="and book" pending={book.isPending} error={book.error} onPay={(body) => book.mutate(body)}
                 note="Your slot is held for 15 minutes while you pay. If you cancel before the owner approves, the advance is refunded. After approval, the venue keeps it." />}

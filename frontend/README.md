@@ -21,6 +21,10 @@ npm run dev
 
 `/api` requests go to http://127.0.0.1:8000. Set `API_URL` to use another address. `npm run build` writes the finished site to `dist/`.
 
+## The preview on GitHub Pages
+
+`npm run build:preview` builds the website without a server into `dist-preview/`. `src/preview/answer.js` answers the public pages from `src/preview/data.json` and keeps accounts and booking closed. The normal build contains none of this. To refresh the sample data, start `npm run demo` and run `npm run snapshot` in a second terminal. It reads only public pages.
+
 ## Where things are
 
 | Folder | What it holds |

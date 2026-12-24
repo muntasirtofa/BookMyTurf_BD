@@ -35,6 +35,7 @@ export function watchLinks(qc) {
     clearTimeout(timer);
     timer = setTimeout(() => {   // passing over a link is not enough
       const url = new URL(a.href);
+      url.pathname = url.pathname.replace(import.meta.env.BASE_URL, '/');
       warm(url.pathname);
       const turf = url.pathname.match(/^\/turfs\/(\d+)$/);
       if (turf && !saving()) turfAhead(qc, turf[1], url.searchParams.get('day') ?? undefined);
